@@ -3,23 +3,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>MosquitoApp v20261128.252</title>
+<title>MSH — Mobile Sales Hub v20261129.253</title>
 <script src="./shopify-production.js?v=20261128-queue-2"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="./gallery-messages.js?v=20261120-2"></script>
 <script>
-   window.__MOSK_VERSION='20261128.252';
-  console.log('%c🦟 MosquitoApp v'+window.__MOSK_VERSION,'color:#7acf7a;font-weight:bold;font-size:14px');
+   window.__MOSK_VERSION='20261129.253';
+  console.log('%cMSH v'+window.__MOSK_VERSION,'color:#7acf7a;font-weight:bold;font-size:14px');
 
   // Rejestracja Service Workera dla Web Push
   if('serviceWorker' in navigator){
-    navigator.serviceWorker.register('/moskitiery/sw.js').then(reg=>{
+    navigator.serviceWorker.register('./sw.js?v=253').then(reg=>{
       console.log('[SW] zarejestrowany:', reg.scope);
     }).catch(e=>console.warn('[SW] błąd rejestracji:', e));
   }
 </script>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><g transform='translate(50,50)'><ellipse cx='0' cy='0' rx='22' ry='9' fill='%234a9a4a' transform='rotate(-20)'/><ellipse cx='18' cy='8' rx='16' ry='6' fill='%233a7a3a' transform='rotate(-10)'/><ellipse cx='34' cy='16' rx='12' ry='5' fill='%232a6a2a' transform='rotate(-5)'/><ellipse cx='46' cy='22' rx='8' ry='4' fill='%231a5a1a'/><circle cx='-20' cy='-5' r='8' fill='%234a9a4a'/><line x1='-28' y1='-5' x2='-58' y2='5' stroke='%232a6a2a' stroke-width='2' stroke-linecap='round'/><path d='M-18,-13 Q-30,-28 -22,-38' fill='none' stroke='%233a7a3a' stroke-width='1.5' stroke-linecap='round'/><path d='M-14,-13 Q-10,-30 -4,-38' fill='none' stroke='%233a7a3a' stroke-width='1.5' stroke-linecap='round'/><ellipse cx='-2' cy='-18' rx='28' ry='10' fill='%237acf7a' opacity='0.7' transform='rotate(-30,-2,-18)'/><ellipse cx='10' cy='-16' rx='24' ry='8' fill='%237acf7a' opacity='0.5' transform='rotate(-15,10,-16)'/><line x1='-5' y1='6' x2='-22' y2='22' stroke='%232a5a2a' stroke-width='1.5' stroke-linecap='round'/><line x1='-22' y1='22' x2='-30' y2='38' stroke='%232a5a2a' stroke-width='1.2' stroke-linecap='round'/><line x1='5' y1='7' x2='-8' y2='24' stroke='%232a5a2a' stroke-width='1.5' stroke-linecap='round'/><line x1='-8' y1='24' x2='-14' y2='40' stroke='%232a5a2a' stroke-width='1.2' stroke-linecap='round'/><line x1='15' y1='8' x2='8' y2='26' stroke='%232a5a2a' stroke-width='1.5' stroke-linecap='round'/><line x1='8' y1='26' x2='4' y2='42' stroke='%232a5a2a' stroke-width='1.2' stroke-linecap='round'/><line x1='12' y1='8' x2='28' y2='22' stroke='%232a5a2a' stroke-width='1.5' stroke-linecap='round'/><line x1='28' y1='22' x2='38' y2='36' stroke='%232a5a2a' stroke-width='1.2' stroke-linecap='round'/><line x1='22' y1='12' x2='40' y2='20' stroke='%232a5a2a' stroke-width='1.5' stroke-linecap='round'/><line x1='40' y1='20' x2='52' y2='32' stroke='%232a5a2a' stroke-width='1.2' stroke-linecap='round'/></g></svg>">
+  <link rel="icon" type="image/svg+xml" href="./msh-logo.svg?v=253"><link rel="apple-touch-icon" href="./icon-180.png?v=253"><link rel="manifest" href="./manifest.json?v=253"><meta name="theme-color" content="#142b36">
 </head><body>
 <div id="root"></div>
 <script>
@@ -2330,7 +2330,7 @@ function App() {
     const nipSprzedawcy = (sp.nip || "").replace(/[^0-9]/g, "");
     const nipNabywcy = (fv.nabywcaNip || "").replace(/[^0-9]/g, "");
     const rodzajFaktury = fv.typ === "korekta" ? "KOR" : "VAT";
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>` + `<fa:Faktura xmlns:fa="http://crd.gov.pl/wzor/2023/06/29/12648/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">` + `<fa:Naglowek>` + `<fa:KodFormularza kodSystemowy="FA (2)" wersjaSchemy="1-0E">FA</fa:KodFormularza>` + `<fa:WariantFormularza>2</fa:WariantFormularza>` + `<fa:DataWytworzeniaFa>${new Date().toISOString().replace("Z", "+00:00")}</fa:DataWytworzeniaFa>` + `<fa:SystemInfo>MosquitoApp v1</fa:SystemInfo>` + `</fa:Naglowek>` + `<fa:Podmiot1>` + `<fa:DaneIdentyfikacyjne><fa:NIP>${nipSprzedawcy}</fa:NIP><fa:PelnaNazwa>${escXml(sp.nazwa)}</fa:PelnaNazwa></fa:DaneIdentyfikacyjne>` + `<fa:Adres><fa:KodKraju>PL</fa:KodKraju><fa:AdresL1>${escXml(sp.adres)}</fa:AdresL1><fa:AdresL2>${escXml(sp.kod)} ${escXml(sp.miasto)}</fa:AdresL2></fa:Adres>` + `</fa:Podmiot1>` + `<fa:Podmiot2>` + (nipNabywcy ? `<fa:DaneIdentyfikacyjne><fa:NIP>${nipNabywcy}</fa:NIP><fa:PelnaNazwa>${escXml(fv.nabywcaNazwa)}</fa:PelnaNazwa></fa:DaneIdentyfikacyjne>` : `<fa:DaneIdentyfikacyjne><fa:BrakID/><fa:PelnaNazwa>${escXml(fv.nabywcaNazwa)}</fa:PelnaNazwa></fa:DaneIdentyfikacyjne>`) + `<fa:Adres><fa:KodKraju>PL</fa:KodKraju><fa:AdresL1>${escXml(fv.nabywcaAdres)}</fa:AdresL1><fa:AdresL2>${escXml(fv.nabywcaKod)} ${escXml(fv.nabywcaMiasto)}</fa:AdresL2></fa:Adres>` + `</fa:Podmiot2>` + `<fa:Fa>` + `<fa:KodWaluty>PLN</fa:KodWaluty>` + `<fa:P_1>${dataWyst}</fa:P_1>` + `<fa:P_2>${escXml(fv.numer)}</fa:P_2>` + `<fa:P_6>${dataSprz}</fa:P_6>` + `<fa:P_13_1>${sumaNettoSum.toFixed(2)}</fa:P_13_1>` + `<fa:P_14_1>${sumaPodatku.toFixed(2)}</fa:P_14_1>` + `<fa:P_15>${sumaBruttoSum.toFixed(2)}</fa:P_15>` + `<fa:Adnotacje><fa:P_16>2</fa:P_16><fa:P_17>2</fa:P_17><fa:P_18>2</fa:P_18><fa:P_18A>2</fa:P_18A>` + `<fa:P_19>2</fa:P_19><fa:P_19A>2</fa:P_19A><fa:P_19B>2</fa:P_19B><fa:P_19C>2</fa:P_19C>` + `<fa:P_20>2</fa:P_20><fa:P_21>2</fa:P_21><fa:P_22>2</fa:P_22><fa:P_23>2</fa:P_23>` + `<fa:P_PMarzy>2</fa:P_PMarzy></fa:Adnotacje>` + `<fa:RodzajFaktury>${rodzajFaktury}</fa:RodzajFaktury>` + `<fa:FaWiersze>${pozXml}</fa:FaWiersze>` + `<fa:Platnosc>` + `<fa:TerminPlatnosci><fa:Termin>${fv.terminPlatnosci || dataWyst}</fa:Termin></fa:TerminPlatnosci>` + `<fa:FormaPlatnosci>${fv.platnosc === "gotowka" ? "6" : "5"}</fa:FormaPlatnosci>` + (sp.konto ? `<fa:RachunekBankowy><fa:NrRB>${sp.konto.replace(/\s/g, "")}</fa:NrRB><fa:NazwaBanku>${escXml(sp.bank)}</fa:NazwaBanku></fa:RachunekBankowy>` : "+") + `</fa:Platnosc>` + `</fa:Fa>` + `</fa:Faktura>`;
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>` + `<fa:Faktura xmlns:fa="http://crd.gov.pl/wzor/2023/06/29/12648/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">` + `<fa:Naglowek>` + `<fa:KodFormularza kodSystemowy="FA (2)" wersjaSchemy="1-0E">FA</fa:KodFormularza>` + `<fa:WariantFormularza>2</fa:WariantFormularza>` + `<fa:DataWytworzeniaFa>${new Date().toISOString().replace("Z", "+00:00")}</fa:DataWytworzeniaFa>` + `<fa:SystemInfo>MSH — Mobile Sales Hub</fa:SystemInfo>` + `</fa:Naglowek>` + `<fa:Podmiot1>` + `<fa:DaneIdentyfikacyjne><fa:NIP>${nipSprzedawcy}</fa:NIP><fa:PelnaNazwa>${escXml(sp.nazwa)}</fa:PelnaNazwa></fa:DaneIdentyfikacyjne>` + `<fa:Adres><fa:KodKraju>PL</fa:KodKraju><fa:AdresL1>${escXml(sp.adres)}</fa:AdresL1><fa:AdresL2>${escXml(sp.kod)} ${escXml(sp.miasto)}</fa:AdresL2></fa:Adres>` + `</fa:Podmiot1>` + `<fa:Podmiot2>` + (nipNabywcy ? `<fa:DaneIdentyfikacyjne><fa:NIP>${nipNabywcy}</fa:NIP><fa:PelnaNazwa>${escXml(fv.nabywcaNazwa)}</fa:PelnaNazwa></fa:DaneIdentyfikacyjne>` : `<fa:DaneIdentyfikacyjne><fa:BrakID/><fa:PelnaNazwa>${escXml(fv.nabywcaNazwa)}</fa:PelnaNazwa></fa:DaneIdentyfikacyjne>`) + `<fa:Adres><fa:KodKraju>PL</fa:KodKraju><fa:AdresL1>${escXml(fv.nabywcaAdres)}</fa:AdresL1><fa:AdresL2>${escXml(fv.nabywcaKod)} ${escXml(fv.nabywcaMiasto)}</fa:AdresL2></fa:Adres>` + `</fa:Podmiot2>` + `<fa:Fa>` + `<fa:KodWaluty>PLN</fa:KodWaluty>` + `<fa:P_1>${dataWyst}</fa:P_1>` + `<fa:P_2>${escXml(fv.numer)}</fa:P_2>` + `<fa:P_6>${dataSprz}</fa:P_6>` + `<fa:P_13_1>${sumaNettoSum.toFixed(2)}</fa:P_13_1>` + `<fa:P_14_1>${sumaPodatku.toFixed(2)}</fa:P_14_1>` + `<fa:P_15>${sumaBruttoSum.toFixed(2)}</fa:P_15>` + `<fa:Adnotacje><fa:P_16>2</fa:P_16><fa:P_17>2</fa:P_17><fa:P_18>2</fa:P_18><fa:P_18A>2</fa:P_18A>` + `<fa:P_19>2</fa:P_19><fa:P_19A>2</fa:P_19A><fa:P_19B>2</fa:P_19B><fa:P_19C>2</fa:P_19C>` + `<fa:P_20>2</fa:P_20><fa:P_21>2</fa:P_21><fa:P_22>2</fa:P_22><fa:P_23>2</fa:P_23>` + `<fa:P_PMarzy>2</fa:P_PMarzy></fa:Adnotacje>` + `<fa:RodzajFaktury>${rodzajFaktury}</fa:RodzajFaktury>` + `<fa:FaWiersze>${pozXml}</fa:FaWiersze>` + `<fa:Platnosc>` + `<fa:TerminPlatnosci><fa:Termin>${fv.terminPlatnosci || dataWyst}</fa:Termin></fa:TerminPlatnosci>` + `<fa:FormaPlatnosci>${fv.platnosc === "gotowka" ? "6" : "5"}</fa:FormaPlatnosci>` + (sp.konto ? `<fa:RachunekBankowy><fa:NrRB>${sp.konto.replace(/\s/g, "")}</fa:NrRB><fa:NazwaBanku>${escXml(sp.bank)}</fa:NazwaBanku></fa:RachunekBankowy>` : "+") + `</fa:Platnosc>` + `</fa:Fa>` + `</fa:Faktura>`;
     return xml;
   }
   function escXml(str) {
@@ -3609,7 +3609,7 @@ function App() {
     }
   }
 
-  // Mapowanie nazw RAL z kalkulatora do krótkich nazw w MosquitoApp
+  // Mapowanie nazw RAL z kalkulatora do krótkich nazw w MSH
   function mapKolorProfilu(raw) {
     if (!raw) return "Antracyt";
     // Bezpośrednie dopasowanie (kalkulator wysyła dokładne nazwy)
@@ -7786,7 +7786,7 @@ function App() {
         marginBottom: 8,
         letterSpacing: 2
       }
-    }, "🦟 MosquitoApp"), /*#__PURE__*/React.createElement("div", {
+    }, React.createElement("img",{src:"./msh-logo.svg?v=253",alt:"",style:{width:30,height:30,verticalAlign:"middle",marginRight:9,borderRadius:7}}), "MSH"), /*#__PURE__*/React.createElement("div", {
       style: {
         fontSize: 14,
         color: "#4a8a4a",
@@ -7851,7 +7851,7 @@ function App() {
       color: "#9fef9f",
       letterSpacing: ".05em"
     }
-  }, "🦟 MosquitoApp", /*#__PURE__*/React.createElement("span", {
+  }, React.createElement("img",{src:"./msh-logo.svg?v=253",alt:"",style:{width:30,height:30,verticalAlign:"middle",marginRight:9,borderRadius:7}}), "MSH", /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: 16,
       fontWeight: 900,
@@ -7870,7 +7870,7 @@ function App() {
       letterSpacing: ".2em",
       textTransform: "uppercase"
     }
-  }, "System zarządzania zamówieniami")), /*#__PURE__*/React.createElement("div", {
+  }, "Mobile Sales Hub")), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       alignItems: "center",
@@ -8000,7 +8000,7 @@ function App() {
       color: '#df7a7a',
       cursor: 'pointer'
     }
-  }, "🔄 Sprawdź ponownie")), [["zamowienia", "📦 Zamówienia"], ["al_zam", "🛒 Allegro"], ["baza", "📋 Zlecenia"], ["zapytania", "📨 KAL"], ["stat", "📊 Stat"], ["produkcja", "🏭 Produkcja"], ["kalk", "🧮 Kalkulator"], ["wycena", "🔢 Wycena"], ["wystaw", "🏪 Wystaw"], ["marza", "💰 Marża"], ["dpd_szybkie", "🚚 DPD"], ["shopify", "🛍️ ARLIS"], ["shopify_albama", "🛍️ ALBAMA"], ["shopify_oktomo", "🛍️ OKTOMO"], ["shopify_everis", "🛍️ EVERIS"], ["galerie", "📷 Galerie"]].map(([id, l]) => /*#__PURE__*/React.createElement("button", {
+  }, "🔄 Sprawdź ponownie")), [["zamowienia", "📦 Zamówienia"], ["al_zam", "🛒 Allegro"], ["baza", "📋 Zlecenia"], ["zapytania", "📨 KAL"], ["stat", "📊 Stat"], ["produkcja", "🏭 Produkcja"], ["kalk", "🧮 Kalkulator"], ["wycena", "🔢 Wycena"], ["wystaw", "🏪 Wystaw"], ["marza", "💰 Marża"], ["dpd_szybkie", "🚚 DPD"], ["shopify", "🛍️ ARLIS"], ["shopify_albama", "🛍️ ALBAMA"], ["shopify_oktomo", "🛍️ OKTOMO"], ["shopify_everis", "🛍️ EVERIS"], ["galerie", "📷 Galerie"], ["ai", "✦ AI"]].map(([id, l]) => /*#__PURE__*/React.createElement("button", {
     key: id,
     className: `tab ${tab === id ? "on" : ""}`,
     onClick: () => setTab(id)
@@ -8101,7 +8101,7 @@ function App() {
       maxWidth: 1100,
       margin: "0 auto"
     }
-  }, (tab === "shopify" || tab.startsWith("shopify_")) && React.createElement("iframe", {key:tab,id:"shopify-store-frame",src: "./shopify-zamowienia.html?v=20261121-3&store="+(tab === "shopify"?"arlis":tab.slice(8)), title: "Zamówienia ze sklepu "+(tab === "shopify"?"ARLIS":tab.slice(8).toUpperCase()), style: {width: "100%", height: "85vh", border: 0, borderRadius: 12}}), tab === "galerie" && React.createElement("iframe", {src: "./galerie.html", title: "Prywatna biblioteka zdjęć", style: {width: "100%", height: "85vh", border: 0, borderRadius: 12}}), tab === "fakturownia_cfg" && /*#__PURE__*/React.createElement("div", {
+  }, (tab === "shopify" || tab.startsWith("shopify_")) && React.createElement("iframe", {key:tab,id:"shopify-store-frame",src: "./shopify-zamowienia.html?v=20261121-3&store="+(tab === "shopify"?"arlis":tab.slice(8)), title: "Zamówienia ze sklepu "+(tab === "shopify"?"ARLIS":tab.slice(8).toUpperCase()), style: {width: "100%", height: "85vh", border: 0, borderRadius: 12}}), tab === "ai" && React.createElement("iframe", {src:"./ai.html?v=253",title:"MSH AI — projekty i rozmowy",style:{width:"100%",height:"85vh",border:0,borderRadius:12}}), tab === "galerie" && React.createElement("iframe", {src: "./galerie.html", title: "Prywatna biblioteka zdjęć", style: {width: "100%", height: "85vh", border: 0, borderRadius: 12}}), tab === "fakturownia_cfg" && /*#__PURE__*/React.createElement("div", {
     style: {
       maxWidth: 600
     }
@@ -17085,7 +17085,7 @@ function App() {
       marginBottom: 12,
       lineHeight: 1.6
     }
-  }, "Wczytaj PDFy zleceń wygenerowane przez MosquitoApp i dodaj je do głównej bazy. Przydatne do odtworzenia brakujących zamówień."), /*#__PURE__*/React.createElement("div", {
+  }, "Wczytaj PDFy zleceń wygenerowane przez MSH i dodaj je do głównej bazy. Przydatne do odtworzenia brakujących zamówień."), /*#__PURE__*/React.createElement("div", {
     style: {
       border: "2px dashed #2a5a2a",
       borderRadius: 8,
@@ -19320,7 +19320,7 @@ function App() {
         fontSize: 14,
         opacity: .7
       }
-    }, "Wrzuć PDFy wygenerowane przez MosquitoApp"));
+    }, "Wrzuć PDFy wygenerowane przez MSH"));
     const s = getHistStats(ords);
     return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
       style: {

@@ -43,13 +43,13 @@ input[type=password] { letter-spacing: .2em; }
 <body>
 
 <h1>📄 Import PDFów zleceń → JSONBin</h1>
-<p class="sub">Wczytaj PDFy wygenerowane przez MosquitoApp i dodaj brakujące zamówienia do bazy</p>
+<p class="sub">Wczytaj PDFy wygenerowane przez MSH i dodaj brakujące zamówienia do bazy</p>
 
 <div class="card">
   <div class="grid2">
     <div>
       <label>Klucz Workera (x-api-key z ustawień aplikacji)</label>
-      <input type="password" id="workerKey" placeholder="Klucz API z MosquitoApp → Ustawienia"/>
+      <input type="password" id="workerKey" placeholder="Klucz API z MSH → Ustawienia"/>
     </div>
     <div>
       <label>Klucz JSONBin (apiKey z mosk_jsonbin_settings)</label>
@@ -67,8 +67,8 @@ input[type=password] { letter-spacing: .2em; }
     </div>
   </div>
   <div style="font-size:12px;color:#3a6a3a;margin-bottom:8px;">
-    💡 Klucz Workera: w MosquitoApp → Admin → Ustawienia → pole "Klucz API". JSONBin: <code>JSON.parse(localStorage.getItem('mosk_jsonbin_settings'))</code><br>
-    💡 Klucz Claude musi być zapisany w Workerze: w MosquitoApp → Admin → Ustawienia → Zapisz ustawienia (jeśli jeszcze nie ma).
+    💡 Klucz Workera: w MSH → Admin → Ustawienia → pole "Klucz API". JSONBin: <code>JSON.parse(localStorage.getItem('mosk_jsonbin_settings'))</code><br>
+    💡 Klucz Claude musi być zapisany w Workerze: w MSH → Admin → Ustawienia → Zapisz ustawienia (jeśli jeszcze nie ma).
   </div>
   <div style="margin-bottom:8px;">
     <label>Klucz API Claude — wymagany do parsowania PDFów (zapisze się w Workerze)</label>

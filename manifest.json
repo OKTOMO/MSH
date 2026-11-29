@@ -1,13 +1,13 @@
 {
-  "name": "MosquitoApp",
-  "short_name": "MosquitoApp",
-  "description": "Panel zarządzania zamówieniami moskitier",
-  "start_url": "/moskitiery/",
-  "scope": "/moskitiery/",
+  "name": "MSH — Mobile Sales Hub",
+  "short_name": "MSH",
+  "description": "Zamówienia, produkcja i projekty w jednym miejscu",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#0d1117",
-  "theme_color": "#0d1117",
+  "theme_color": "#142b36",
   "lang": "pl",
   "icons": [
     {
@@ -27,5 +27,6 @@
       "sizes": "180x180",
       "type": "image/png"
     }
-  ]
+  ],
+  "id": "./"
 }
