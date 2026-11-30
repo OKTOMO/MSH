@@ -3,13 +3,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>MSH — Mobile Sales Hub v20261129.254</title>
-<script src="./shopify-production.js?v=20261128-queue-2"></script>
+<title>MSH — Mobile Sales Hub v20261130.255</title>
+<script src="./shopify-production.js?v=20261130.255"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="./gallery-messages.js?v=20261120-2"></script>
 <script>
-   window.__MOSK_VERSION='20261129.254';
+   window.__MOSK_VERSION='20261130.255';
   console.log('%cMSH v'+window.__MOSK_VERSION,'color:#7acf7a;font-weight:bold;font-size:14px');
 
   // Rejestracja Service Workera dla Web Push
@@ -1787,8 +1787,8 @@ function App() {
   const [activeProfile, setActiveProfile] = useState(() => localStorage.getItem('active_profile') || "");
   const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).has("code") ? "allegro" : "zamowienia");
   const unifiedQueue = window.MosquitoUnified.useQueue(getWorkerKey, tab === "zamowienia");
-  function forwardUnifiedLabels(files) {
-    setMailPreview({imp:{allegroOrderId:"unified-labels",kontoId:""},order:{pozycje:[]},to:"",subject:"Etykiety do realizacji — "+files.length+" PDF",hasEtykieta:false,extraFiles:files,removedFiles:["zlecenie","etykieta"],_unifiedLabels:true});
+  function forwardUnifiedLabels(files, packingNote = "") {
+    setMailPreview({imp:{allegroOrderId:"unified-labels",kontoId:""},order:{pozycje:[]},to:"",subject:packingNote ? "Do pakowania — "+files.length+" etykiet PDF" : "Etykiety do realizacji — "+files.length+" PDF",extraNote:packingNote,hasEtykieta:false,extraFiles:files,removedFiles:["zlecenie","etykieta"],_unifiedLabels:true});
     loadRecentEmails();
   }
   async function fetchInvoiceFromAllegro(orderId, firma, kontoIdHint) {
@@ -4546,7 +4546,8 @@ function App() {
         }
       }
       const extraNote = mailPreview.extraNote || '';
-      const content = extraNote ? `<p style="font-family:monospace;font-size:14px;color:#333">${extraNote.replace(/\n/g, '<br>')}</p>` : '';
+      const safeNote = mailPreview._unifiedLabels ? extraNote.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') : extraNote;
+      const content = extraNote ? `<p style="font-family:monospace;font-size:14px;color:#333">${safeNote.replace(/\n/g, '<br>')}</p>` : '';
       const r = await fetch(AUTORESPONDER_URL + '/email/send', {
         method: 'POST',
         headers: {
@@ -9660,7 +9661,7 @@ function App() {
       [id]: prev[id] === box ? null : box
     }));
     const renderRow = (imp, idx) => {
-      if (imp._isShopify) return React.createElement(window.MosquitoUnified.ShopRow,{key:window.MosquitoUnified.identity(imp),item:imp,queue:unifiedQueue,status:getEffectiveStatus(imp),onStatus:setOrderAppStatus});
+      if (imp._isShopify) return React.createElement(window.MosquitoUnified.ShopRow,{key:window.MosquitoUnified.identity(imp),item:imp,queue:unifiedQueue,status:getEffectiveStatus(imp),onStatus:setOrderAppStatus,keyProvider:getWorkerKey,onForward:forwardUnifiedLabels});
       const [kBg, kCol] = imp._isManual ? ['#2a2a3a', '#9a9adf'] : KONTO_COLORS[imp.kontoId] || ['#2a2a2a', '#9a9a9a'];
       const effStatus = getEffectiveStatus(imp);
       const as = appStatuses[imp.allegroOrderId] || '';
@@ -26331,7 +26332,7 @@ function App() {
       color: "#cf4a4a",
       fontSize: 10
     }
-  }, "✕")) : !mailPreview.hasEtykieta && /*#__PURE__*/React.createElement("div", {
+  }, "✕")) : !mailPreview.hasEtykieta && !mailPreview._unifiedLabels && /*#__PURE__*/React.createElement("div", {
     style: {
       color: "#cf9a4a"
     }
