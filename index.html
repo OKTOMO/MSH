@@ -3,13 +3,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>MSH — Mobile Sales Hub v20261130.255</title>
-<script src="./shopify-production.js?v=20261130.255"></script>
+<title>MSH — Mobile Sales Hub v20261130.256</title>
+<script src="./order-trash.js?v=20261130.256"></script>
+<script src="./shopify-production.js?v=20261130.256"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="./gallery-messages.js?v=20261120-2"></script>
 <script>
-   window.__MOSK_VERSION='20261130.255';
+   window.__MOSK_VERSION='20261130.256';
   console.log('%cMSH v'+window.__MOSK_VERSION,'color:#7acf7a;font-weight:bold;font-size:14px');
 
   // Rejestracja Service Workera dla Web Push
@@ -1787,6 +1788,7 @@ function App() {
   const [activeProfile, setActiveProfile] = useState(() => localStorage.getItem('active_profile') || "");
   const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).has("code") ? "allegro" : "zamowienia");
   const unifiedQueue = window.MosquitoUnified.useQueue(getWorkerKey, tab === "zamowienia");
+  const orderTrash = window.MSHOrderTrash.useTrash(getWorkerKey, tab === "zamowienia");
   function forwardUnifiedLabels(files, packingNote = "") {
     setMailPreview({imp:{allegroOrderId:"unified-labels",kontoId:""},order:{pozycje:[]},to:"",subject:packingNote ? "Do pakowania — "+files.length+" etykiet PDF" : "Etykiety do realizacji — "+files.length+" PDF",extraNote:packingNote,hasEtykieta:false,extraFiles:files,removedFiles:["zlecenie","etykieta"],_unifiedLabels:true});
     loadRecentEmails();
@@ -9593,7 +9595,7 @@ function App() {
       if (manual) return manual;
       return ALLEGRO_STATUS_MAP[imp.fulfillmentStatus || ''] || 'Nowe';
     };
-    const operationalImports = [...allegroImportResults, ...unifiedQueue.records].sort((a,b)=>String(b.boughtAt||b.data||'').localeCompare(String(a.boughtAt||a.data||'')));
+    const operationalImports = [...allegroImportResults, ...unifiedQueue.records].filter(i=>!orderTrash.has(window.MosquitoUnified.identity(i))).sort((a,b)=>String(b.boughtAt||b.data||'').localeCompare(String(a.boughtAt||a.data||'')));
     const filteredAll = operationalImports.filter(imp => {
       if (!window.MosquitoUnified.matchesSource(imp, zamKonto)) return false;
       if (zamOnlyInvoice && (!imp.invoiceRequired || invoicesSent[imp.allegroOrderId])) return false;
@@ -9612,6 +9614,7 @@ function App() {
     // Ręczne zamówienia (bez allegroOrderId) w statusie W realizacji
     const reczneWRealizacji = orders.filter(o => {
       if (o.allegroOrderId || o.shopifySource) return false; // już jest w kolejce źródłowej
+      if (orderTrash.has('manual:manual_'+o.id)) return false;
       if (zamKonto) return false; // filtr konta nie dotyczy ręcznych
       const s = o.status || 'nowe';
       return s === 'realizacja' || s === 'W realizacji';
@@ -9699,6 +9702,8 @@ function App() {
       }, /*#__PURE__*/React.createElement("input", {
         type: "checkbox",
         checked: mergeSelected.has(imp.allegroOrderId),
+        title: "Zaznacz do łączenia zleceń",
+        "aria-label": "Połącz zlecenia: "+imp.allegroOrderId,
         onChange: e => {
           setMergeSelected(prev => {
             const next = new Set(prev);
@@ -9712,7 +9717,7 @@ function App() {
           cursor: 'pointer',
           accentColor: '#7acf7a'
         }
-      }), !imp._isManual && React.createElement(window.MosquitoUnified.LabelCheckbox,{item:imp,queue:unifiedQueue}), React.createElement(window.MosquitoUnified.SourceBadge,{item:imp}), isRealizacja && false && /*#__PURE__*/React.createElement("input", {
+      }), React.createElement(window.MosquitoUnified.LabelCheckbox,{item:imp,queue:unifiedQueue}), React.createElement(window.MosquitoUnified.SourceBadge,{item:imp}), isRealizacja && false && /*#__PURE__*/React.createElement("input", {
         type: "checkbox",
         checked: _batchSel.includes(imp.allegroOrderId),
         title: "Dodaj do wysyłki zbiorczej (fioletowy)",
@@ -10742,7 +10747,7 @@ function App() {
         }
       }, imp.nabywcaUlica, " ", imp.nabywcaKod, " ", imp.nabywcaMiasto)), isMosk && React.createElement(window.MosquitoShopify.MosquitoOrderCost,{apiKey:getWorkerKey(),orderKey:"allegro_"+imp.kontoId+"_"+imp.allegroOrderId,order:{firma:_costFirm,pozycje:_costOrders.flatMap(o=>o.pozycje||[])},saleGross:imp._isManual&&!(imp.kwotaBrutto||imp.totalAmount)?null:(imp.kwotaBrutto??imp.totalAmount??null),deliveryGross:imp.deliveryCost||0,currency:imp.kwotaWaluta||"PLN",mixed:!!imp.pozycje?.some(x=>!window.MosquitoShopify.isMosquito({title:x.nazwa||""}))}));
     };
-    return /*#__PURE__*/React.createElement("div", null, React.createElement(window.MosquitoUnified.Toolbar,{queue:unifiedQueue,all:operationalImports,shipments:allegroShipments,keyProvider:getWorkerKey,onForward:forwardUnifiedLabels}), /*#__PURE__*/React.createElement("div", {
+    return /*#__PURE__*/React.createElement("div", null, React.createElement(window.MosquitoUnified.Toolbar,{queue:unifiedQueue,trash:orderTrash,all:[...operationalImports,...reczneWRealizacji],shipments:allegroShipments,keyProvider:getWorkerKey,onForward:forwardUnifiedLabels}), /*#__PURE__*/React.createElement("div", {
       style: {
         display: 'flex',
         alignItems: 'center',
