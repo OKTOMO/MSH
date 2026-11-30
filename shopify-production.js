@@ -399,7 +399,7 @@
       const s=o.shipping||{};out.push({_isShopify:true,_store:store,_shopifyOrder:o,_receivedAt:r.receivedAt,
         allegroOrderId:id,kontoId:'shopify:'+store,klientImie:s.name||'',klientMiasto:s.city||'',klientUlica:s.address1||'',klientKod:s.postcode||'',telefon:s.phone||'',
         offerNames:(o.items||[]).map(i=>i.quantity+' × '+i.title).join(', '),boughtAt:o.createdAt||r.receivedAt,updatedAt:o.updatedAt||r.receivedAt,
-        totalAmount:o.amount,currency:o.currency,fulfillmentStatus:o.cancelled?'CANCELLED':o.fulfillmentStatus||'NEW',invoiceRequired:false});
+        totalAmount:o.amount,currency:o.currency,fulfillmentStatus:o.cancelled?'CANCELLED':({fulfilled:'SENT',unfulfilled:'NEW',partial:'PROCESSING',partially_fulfilled:'PROCESSING'}[o.fulfillmentStatus]||o.fulfillmentStatus||'NEW'),invoiceRequired:false});
     }return out;
   }
   function matchesSource(i,filter){return !filter||(filter==='__allegro__'?!i._isShopify&&!i._isManual:filter==='__shops__'?!!i._isShopify:i.kontoId===filter);}
@@ -442,9 +442,12 @@
     // No order_send, shipment creation, or automatic re-registration in this operation.
     if(!data.pdf)throw Error('Brak powiązanej etykiety PDF.');
     if(typeof data.pdf!=='string'||data.pdf.length>20000000||!/^JVBERi0/.test(data.pdf))throw Error('Nieprawidłowy lub zbyt duży plik PDF.');
-    const number=i._isShopify?i._shopifyOrder.number:i.allegroOrderId;
-    return {name:('Etykieta '+sourceName(i)+' '+number).replace(/[^\p{L}\p{N} ._-]/gu,'_')+'.pdf',content:data.pdf,mimeType:'application/pdf'};
+
+    return {name:labelFileName(i),content:data.pdf,mimeType:'application/pdf'};
   }
+  function labelFileName(item){const number=item._isShopify?item._shopifyOrder.number:item.allegroOrderId;return ('Etykieta '+sourceName(item)+' '+number).replace(/[^\p{L}\p{N} ._-]/gu,'_')+'.pdf';}
+  function labelFileRefs(items){return items.map(item=>({name:labelFileName(item),id:item.allegroOrderId}));}
+  function processingOrderIds(files,refs){const names=new Set(files.map(file=>file.name));return [...new Set(refs.filter(ref=>typeof ref.id==='string'&&ref.id&&names.has(ref.name)).map(ref=>ref.id))];}
   function packingNote(items){
     return items.filter(item=>item._isShopify).map(item=>{
       const order=item._shopifyOrder;
@@ -460,7 +463,7 @@
     if(body){options.method='POST';options.headers['Content-Type']='application/json';options.body=JSON.stringify(body);}
     const response=await fetcher(route+(action?'/'+action:''),options);
     const result=await response.json();
-    if(!response.ok||result.ok!==true)throw Error(result.error||'Nie udało się połączyć z Apaczką.');
+    if(!response.ok||result.ok!==true)throw Object.assign(Error(result.error||'Nie udało się połączyć z Apaczką.'),{refreshOrder:result.refreshOrder===true});
     return result;
   }
 
@@ -515,11 +518,14 @@
     if(![a.name,a.address1,a.postcode,a.city,a.phone,order.email].every(v=>typeof v==='string'&&v.trim()))reasons.push('Brakuje pełnych danych kontaktowych lub adresu odbiorcy.');
     return reasons;
   }
-  function ApaczkaControls({item,keyProvider,onForward,onRefresh}){
+  const shouldStartProcessing=status=>!status||status==='Nowe';
+  function parcelReady(parcel){return ['length','width','height'].every(n=>Number.isInteger(Number(parcel[n]))&&Number(parcel[n])>0&&Number(parcel[n])<=64)&&Number(parcel.weight)>0&&Number(parcel.weight)<=25&&!!String(parcel.content||'').trim()&&String(parcel.content).length<=35;}
+  function ApaczkaControls({item,keyProvider,onForward,onRefresh,onCreated,status}){
     const R=root.React,h=R.createElement,o=item._shopifyOrder;
     const [state,setState]=R.useState(null),[busy,setBusy]=R.useState(false),[message,setMessage]=R.useState('');
-    const [existingId,setExistingId]=R.useState(''),[verified,setVerified]=R.useState(false),[quote,setQuote]=R.useState(null),[confirmedInShopify,setConfirmedInShopify]=R.useState(false);
+    const [existingId,setExistingId]=R.useState(''),[verified,setVerified]=R.useState(false),[quote,setQuote]=R.useState(null),[quoteBusy,setQuoteBusy]=R.useState(false),[customSize,setCustomSize]=R.useState(false),[retry,setRetry]=R.useState(0);
     const description=cosmeticLabel(o);
+    const previousDescription=R.useRef(description.content);
     const [parcel,setParcel]=R.useState({weight:'',length:'',width:'',height:'',pickupPoint:o.pickupPoint||'',content:description.content});
     const request=(action,body)=>apaczkaAction(item,keyProvider(),action,body);
     async function run(effect){
@@ -528,11 +534,13 @@
     }
     const refresh=async()=>setState(await request());
     R.useEffect(()=>{run(refresh);},[]);
-    R.useEffect(()=>{setQuote(null);setConfirmedInShopify(false);setParcel(previous=>({...previous,pickupPoint:o.pickupPoint||''}));},[o.updatedAt,o.pickupPoint]);
+    R.useEffect(()=>{const old=previousDescription.current;previousDescription.current=description.content;setQuote(null);setParcel(previous=>({...previous,pickupPoint:o.pickupPoint||'',content:previous.content===old?description.content:previous.content}));},[o.updatedAt,o.pickupPoint,description.content]);
+    R.useEffect(()=>{if(state?.link&&shouldStartProcessing(status)&&onCreated)onCreated(item.allegroOrderId);},[state?.link?.apaczkaOrderId,status]);
     const data=()=>({...parcel,...Object.fromEntries(['weight','length','width','height'].map(field=>[field,Number(parcel[field])]))});
     const create=()=>run(async()=>{
-      try{await request('create',{parcel:data(),quote,confirmed:true,confirmedInShopify});setMessage('Zlecenie utworzone. Możesz pobrać PDF lub przekazać je do pakowania.');}
-      finally{setQuote(null);setConfirmedInShopify(false);await refresh().catch(()=>{});}
+      try{const result=await request('create',{parcel:data(),quote,confirmed:true});if(result.link&&onCreated)onCreated(item.allegroOrderId);setMessage('Etykieta utworzona.');}
+      catch(error){if(error.refreshOrder&&onRefresh)await onRefresh();throw error;}
+      finally{setQuote(null);await refresh().catch(()=>{});}
     });
     const linkExisting=()=>run(async()=>{
       await request('',{revision:state.revision,apaczkaOrderId:existingId,confirmStore:item._store,confirmShopifyOrderId:o.id,verified});
@@ -540,14 +548,27 @@
     });
     const label=forward=>run(async()=>{
       const file=await readLabel(item,{},keyProvider());
-      if(forward)onForward([file],packingNote([item]));else download(file);
+      if(forward)onForward([file],packingNote([item]),labelFileRefs([item]));else download(file);
     });
     function input(name,label,type,attrs={}){
-      return h('label',{key:name,style:{display:'grid',gap:4}},label,h('input',{style:ui,type,value:parcel[name],...attrs,onChange:e=>{setQuote(null);setConfirmedInShopify(false);setParcel(previous=>({...previous,[name]:e.target.value}));}}));
+      return h('label',{key:name,style:{display:'grid',gap:4}},label,h('input',{style:ui,type,value:parcel[name],...attrs,onChange:e=>{setQuote(null);setParcel(previous=>({...previous,[name]:e.target.value}));}}));
     }
     const missing=state?apaczkaMissing(o,state,item._store):[];
+    const parcelKey=JSON.stringify(data()),missingKey=missing.join('|');
+    R.useEffect(()=>{
+      let active=true;setQuote(null);
+      if(!state||state.link||state.pending||missing.length||!parcelReady(parcel)){setQuoteBusy(false);return;}
+      setQuoteBusy(true);setMessage('');
+      const timer=setTimeout(async()=>{
+        try{const result=await request('quote',{parcel:JSON.parse(parcelKey)});if(active)setQuote(result.quote);}
+        catch(error){if(active){setMessage(error.message);if(error.refreshOrder&&onRefresh)await onRefresh();}}
+        finally{if(active)setQuoteBusy(false);}
+      },650);
+      return()=>{active=false;clearTimeout(timer);};
+    },[parcelKey,missingKey,!!state,state?.link?.apaczkaOrderId,state?.pending,o.updatedAt,retry]);
     return h('section',{'aria-label':'Apaczka',style:{margin:'12px 0',padding:12,border:'1px solid #31566a',borderRadius:8}},
       h('strong',null,'Apaczka'),
+      h('a',{href:'https://konto.apaczka.pl/',target:'_blank',rel:'noopener noreferrer',style:{...ui,display:'inline-block',marginLeft:8,textDecoration:'none'}},'Doładuj konto w Apaczce ↗'),
       !state&&h('button',{style:{...ui,marginLeft:8},disabled:busy,onClick:()=>run(refresh)},busy?'Sprawdzam etykietę…':'Spróbuj ponownie'),
       state&&!state.configured&&h('p',null,'Brak konfiguracji Apaczki dla tego sklepu.'),
       state?.pending&&h('p',null,'Sprawdź, czy zlecenie powstało w Apaczce. Ponowne nadanie jest wstrzymane.'),
@@ -560,25 +581,25 @@
           h('label',null,'Numer zlecenia Apaczki ',h('input',{style:ui,inputMode:'numeric',value:existingId,onChange:e=>setExistingId(e.target.value.trim())})),
           h('label',{style:{display:'block',margin:'8px 0'}},h('input',{type:'checkbox',checked:verified,onChange:e=>setVerified(e.target.checked)}),' Sprawdziłem odbiorcę i zamówienie na etykiecie'),
           h('button',{style:ui,disabled:busy||!verified||!/^[1-9]\d{0,15}$/.test(existingId),onClick:linkExisting},'Zapisz powiązanie')),
-        item._store==='albama'&&h('form',{'aria-label':'Utwórz etykietę',style:{marginTop:12},onSubmit:e=>{e.preventDefault();if(!missing.length)run(async()=>setQuote((await request('quote',{parcel:data()})).quote));}},
+        item._store==='albama'&&h('form',{'aria-label':'Utwórz etykietę',style:{marginTop:12},onSubmit:e=>{e.preventDefault();if(quote&&!missing.length&&!quoteBusy)create();}},
           h('strong',null,'Utwórz etykietę'),
           missing.length>0&&h('div',{role:'status',style:{color:'#ffe0a3'}},...missing.map(text=>h('p',{key:text},text))),
-          h('button',{type:'button',style:ui,disabled:busy,onClick:()=>run(async()=>{if(onRefresh)await onRefresh();await refresh();})},'Odśwież dane zamówienia'),
+          missing.length>0&&h('button',{type:'button',style:ui,disabled:busy,onClick:()=>run(async()=>{if(onRefresh)await onRefresh();await refresh();})},'Odśwież dane zamówienia'),
           h('p',null,'InPost Paczkomat · '+(o.pickupPoint||'punkt nie został wybrany')+' · dostarcz do punktu'),
-          h('label',null,'Gabaryt Paczkomatu ',h('select',{'aria-label':'Gabaryt Paczkomatu',style:ui,defaultValue:'',onChange:e=>{const height={A:8,B:19,C:41}[e.target.value];if(height){setQuote(null);setConfirmedInShopify(false);setParcel(p=>({...p,length:'64',width:'38',height:String(height)}));}}},h('option',{value:''},'Wybierz lub wpisz wymiary'),...['A','B','C'].map((value,index)=>h('option',{key:value,value},value+' — do '+[8,19,41][index]+' × 38 × 64 cm')))),
-          h('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},
-            input('weight','Waga (kg)','number',{required:true,min:0.01,max:25,step:0.01}),
+          h('div',{style:{display:'flex',gap:12,flexWrap:'wrap',marginBottom:10}},
+            h('label',null,'Gabaryt ',h('select',{'aria-label':'Gabaryt Paczkomatu',style:ui,defaultValue:'',onChange:e=>{const height={A:8,B:19,C:41}[e.target.value];setCustomSize(e.target.value==='custom');setQuote(null);if(height)setParcel(p=>({...p,length:'64',width:'38',height:String(height)}));}},h('option',{value:''},'Wybierz A, B lub C'),...['A','B','C'].map((value,index)=>h('option',{key:value,value},value+' — do '+[8,19,41][index]+' × 38 × 64 cm')),h('option',{value:'custom'},'Własne wymiary'))),
+            input('weight','Waga (kg)','number',{required:true,min:0.01,max:25,step:0.01})),
+          h('details',{open:customSize||undefined},h('summary',null,'Wymiary i zawartość — opcjonalnie'),h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',marginTop:8}},
             input('length','Długość (cm)','number',{required:true,min:1,max:64}),
             input('width','Szerokość (cm)','number',{required:true,min:1,max:64}),
             input('height','Wysokość (cm)','number',{required:true,min:1,max:64}),
-            input('content','Opis na etykiecie','text',{required:true,maxLength:35})),
+            input('content','Zawartość na etykiecie','text',{required:true,maxLength:35}))),
           h('p',{style:{fontSize:12}},'Zawartość: '+description.full),
           description.truncated&&h('p',{role:'status',style:{color:'#ffe0a3'}},'Limit etykiety to 35 znaków. Pełna lista pozostaje w MSH i wiadomości do pakowania.'),
           description.needsReview&&h('p',{role:'status',style:{color:'#ffe0a3'}},'Sprawdź opis: produkt bez jednoznacznego skrótu zachowuje pełną nazwę.'),
-          h('button',{type:'submit',style:{...ui,marginTop:8},disabled:busy||missing.length>0},'Sprawdź cenę'),
-          quote&&h('div',null,
-            h('label',{style:{display:'block',margin:'8px 0'}},h('input',{type:'checkbox',checked:confirmedInShopify,onChange:e=>setConfirmedInShopify(e.target.checked)}),' Sprawdziłem bieżący stan zamówienia w Shopify i czy nie ma już wysyłki'),
-            h('button',{type:'button',style:ui,disabled:busy||!confirmedInShopify,onClick:create},'Nadaj i utwórz etykietę · '+(quote.amount/100).toFixed(2).replace('.',',')+' zł brutto')))),
+          h('p',{style:{fontSize:12}},quoteBusy?'Sprawdzam cenę i aktualny stan zamówienia…':!parcelReady(parcel)?'Wybierz gabaryt i wpisz wagę paczki — cena pojawi się automatycznie.':'Stan zamówienia sprawdzany automatycznie przed nadaniem.'),
+          h('button',{type:'submit',style:{...ui,marginTop:8},disabled:busy||quoteBusy||!quote||missing.length>0},busy?'Tworzę etykietę…':quote?'Utwórz etykietę · '+(quote.amount/100).toFixed(2).replace('.',',')+' zł brutto':'Utwórz etykietę'),
+          message&&!quote&&!quoteBusy&&parcelReady(parcel)&&!missing.length&&h('button',{type:'button',style:ui,onClick:()=>setRetry(n=>n+1)},'Ponów wycenę'))),
       message&&h('p',{role:'status',style:{color:'#ffe0a3'}},message));
   }
   async function collectLabels(selected,all,shipments,key,fetcher=fetch){
@@ -594,27 +615,28 @@
   function Pager({total,shown,pageKey,queue}){const h=root.React.createElement;return total>50&&h('div',{'aria-label':'Wyświetlanie zamówień',style:{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',padding:'12px 0'}},h('span',null,'Wyświetlono '+shown+' z '+total+' zamówień. Wyszukiwanie obejmuje całą listę.'),shown<total&&h('button',{style:ui,onClick:()=>queue.more(pageKey)},'Pokaż kolejne '+Math.min(50,total-shown)),shown>50&&h('button',{style:ui,onClick:()=>queue.less(pageKey)},'Pokaż pierwsze 50'));}
   function SourceBadge({item}){return root.React.createElement('span',{style:{...ui,cursor:'default',fontWeight:700,fontSize:12,whiteSpace:'nowrap',background:item._isShopify?'#123b36':'#2b2549'},title:item._isShopify?'Sklep internetowy':'Konto Allegro'},sourceName(item));}
   function LabelCheckbox({item,queue}){return root.React.createElement('input',{type:'checkbox','aria-label':'Zaznacz zamówienie: '+sourceName(item)+' '+(item._shopifyOrder?.number||item.allegroOrderId),title:'Zaznacz do usunięcia, pobrania etykiety lub przekazania',checked:queue.selection.includes(identity(item)),onChange:()=>queue.toggle(identity(item)),style:{width:18,height:18,accentColor:'#b59aff'}});}
-  function Toolbar({queue,trash,all,shipments,keyProvider,onForward}){
+  function Toolbar({queue,trash,all,shipments,keyProvider,onForward,tracking}){
     const R=root.React,h=R.createElement,[busy,setBusy]=R.useState(false),[message,setMessage]=R.useState('');
-    async function labels(forward){setBusy(true);setMessage('Pobieram etykiety…');try{const files=await collectLabels(queue.selection,all,shipments,keyProvider());if(forward)onForward(files,packingNote(all.filter(item=>queue.selection.includes(identity(item)))));else files.forEach(download);setMessage('Pobrano '+files.length+' etykiet.');}catch(e){setMessage(e.message);}finally{setBusy(false);}}
+    async function labels(forward){setBusy(true);setMessage('Pobieram etykiety…');try{const files=await collectLabels(queue.selection,all,shipments,keyProvider());const selected=all.filter(item=>queue.selection.includes(identity(item)));if(forward)onForward(files,packingNote(selected),labelFileRefs(selected));else files.forEach(download);setMessage('Pobrano '+files.length+' etykiet.');}catch(e){setMessage(e.message);}finally{setBusy(false);}}
     return h('section',{'aria-label':'Wspólna obsługa zamówień',style:{padding:14,background:'#0e1b2a',border:'1px solid #284159',borderRadius:10,marginBottom:12}},
       h('strong',null,'Jedna kolejka: Allegro + sklepy'),h('p',{style:{fontSize:12,color:'#a3bccd',margin:'7px 0'}},'A = Allegro · S = sklep. Zakładki sklepów zachowują archiwum. Status realizacji jest wspólny, dane sklepu pokazują stan z importu.'),
       h('div',{style:{display:'flex',gap:7,flexWrap:'wrap'}},...Object.entries(STORES).map(([s,c])=>{const info=queue.sources[s];return h('span',{key:s,style:{...ui,cursor:'default',fontSize:12,color:info?.ok===false?'#ffb99e':'#bddccf'}},'S · '+c.label+': '+(!info?'sprawdzam…':info.ok?info.count+' odebranych'+(!info.connected?' · import niepołączony':''):info.error+' · zachowano poprzednią listę'));})),
       h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}},h('button',{style:ui,disabled:queue.loading,onClick:queue.refresh},queue.loading?'Pobieram sklepy…':'Odśwież sklepy'),h('span',{style:{alignSelf:'center'}},'Zaznaczone: '+queue.selection.length),h('button',{style:ui,disabled:busy||!queue.selection.length,onClick:()=>labels(false)},'Pobierz zaznaczone PDF'),h('button',{style:ui,disabled:busy||!queue.selection.length,onClick:()=>labels(true)},'Przekaż etykiety…'),h('button',{style:ui,disabled:busy||!queue.selection.length,onClick:queue.clear},'Odznacz zamówienia')),
+      h(root.MSHCarrierTracking.Panel,{tracking}),
       trash&&h(root.MSHOrderTrash.Controls,{trash,queue,all}),
       message&&h('p',{role:'status',style:{whiteSpace:'pre-wrap',color:'#ffe0a3',fontSize:13}},message));
   }
-  function ShopRow({item,queue,status,onStatus,keyProvider,onForward}){
+  function ShopRow({item,queue,status,onStatus,keyProvider,onForward,onCreated,trackingResult}){
     const h=root.React.createElement,o=item._shopifyOrder,cfg=STORES[item._store],opened=queue.opened===identity(item);
     return h('article',{style:{border:'1px solid #31566a',borderRadius:9,margin:'8px 0',padding:12,background:'#102530'}},
-      h('div',{style:{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}},h(LabelCheckbox,{item,queue}),h(SourceBadge,{item}),h('strong',null,o.number),h('span',null,item.klientImie||'Brak danych odbiorcy'),h('span',null,Number.isFinite(Number(o.amount))?Number(o.amount).toFixed(2)+' '+o.currency:'Brak kwoty'),h('span',null,o.cancelled?'Anulowane':status),
+      h('div',{style:{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}},h(LabelCheckbox,{item,queue}),h(SourceBadge,{item}),h('strong',null,o.number),h('span',null,item.klientImie||'Brak danych odbiorcy'),h('span',null,Number.isFinite(Number(o.amount))?Number(o.amount).toFixed(2)+' '+o.currency:'Brak kwoty'),h('span',null,o.cancelled?'Anulowane':status),h(root.MSHCarrierTracking.Badge,{result:trackingResult}),
         h('button',{style:ui,onClick:()=>queue.setOpened(opened?'':identity(item))},opened?'Zwiń obsługę':'Produkty, realizacja i etykiety'),
         !opened&&h('button',{style:ui,onClick:()=>queue.setOpened(identity(item))},'Etykieta'),
         !o.cancelled&&h('select',{'aria-label':'Status '+sourceName(item)+' '+o.number,value:status,onChange:e=>onStatus(item.allegroOrderId,e.target.value,true),style:ui},...['Nowe','W realizacji','Wstrzymano','Problem','Wysłano'].map(s=>h('option',{key:s,value:s},s)))),
       h('p',{style:{color:'#bdd1d8',fontSize:13}},item.offerNames),
-      opened&&h('div',null,h(ApaczkaControls,{key:identity(item),item,keyProvider,onForward,onRefresh:queue.refresh}),
+      opened&&h('div',null,h(ApaczkaControls,{key:identity(item),item,keyProvider,onForward,onRefresh:queue.refresh,onCreated,status}),
         h('a',{href:'https://admin.shopify.com/store/'+cfg.admin+'/orders/'+encodeURIComponent(o.id),target:'_blank',rel:'noopener noreferrer',style:{color:'#9de3ed'}},'Sprawdź bieżące zamówienie w Shopify ↗'),
         h('iframe',{id:'shopify-store-frame',src:'./shopify-zamowienia.html?v=20261127-queue&store='+item._store+'&order='+encodeURIComponent(o.id)+'&work=1',title:'Obsługa '+sourceName(item)+' '+o.number,style:{width:'100%',height:'76vh',border:0,borderRadius:8,marginTop:10}})));
   }
-  root.MosquitoUnified={STORES,sourceName,identity,normalize,matchesSource,pageRows,readInbox,readLabel,collectLabels,packingNote,useQueue,SourceBadge,LabelCheckbox,Toolbar,ShopRow,Pager,cosmeticCode,cosmeticLabel,apaczkaMissing};
+  root.MosquitoUnified={STORES,sourceName,identity,normalize,matchesSource,pageRows,readInbox,readLabel,collectLabels,packingNote,useQueue,SourceBadge,LabelCheckbox,Toolbar,ShopRow,Pager,cosmeticCode,cosmeticLabel,apaczkaMissing,shouldStartProcessing,parcelReady,labelFileName,labelFileRefs,processingOrderIds};
 })(typeof window!=='undefined'?window:globalThis);

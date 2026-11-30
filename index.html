@@ -3,14 +3,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>MSH — Mobile Sales Hub v20261130.257</title>
-<script src="./order-trash.js?v=20261130.257"></script>
-<script src="./shopify-production.js?v=20261130.257"></script>
+<title>MSH — Mobile Sales Hub v20261130.258</title>
+<script src="./order-trash.js?v=20261130.258"></script>
+<script src="./shopify-production.js?v=20261130.258"></script>
+<script src="./carrier-tracking.js?v=20261130.258"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="./gallery-messages.js?v=20261120-2"></script>
 <script>
-   window.__MOSK_VERSION='20261130.257';
+   window.__MOSK_VERSION='20261130.258';
   console.log('%cMSH v'+window.__MOSK_VERSION,'color:#7acf7a;font-weight:bold;font-size:14px');
 
   // Rejestracja Service Workera dla Web Push
@@ -1789,8 +1790,20 @@ function App() {
   const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).has("code") ? "allegro" : "zamowienia");
   const unifiedQueue = window.MosquitoUnified.useQueue(getWorkerKey, tab === "zamowienia");
   const orderTrash = window.MSHOrderTrash.useTrash(getWorkerKey, tab === "zamowienia");
-  function forwardUnifiedLabels(files, packingNote = "") {
-    setMailPreview({imp:{allegroOrderId:"unified-labels",kontoId:""},order:{pozycje:[]},to:"",subject:packingNote ? "Do pakowania — "+files.length+" etykiet PDF" : "Etykiety do realizacji — "+files.length+" PDF",extraNote:packingNote,hasEtykieta:false,extraFiles:files,removedFiles:["zlecenie","etykieta"],_unifiedLabels:true});
+  function markUnifiedProcessing(ids) {
+    let changed = false;
+    for (const id of ids) {
+      const imported = [...allegroImportResults, ...unifiedQueue.records].find(item => item.allegroOrderId === id);
+      const currentStatus = appStatuses[id] || ({SENT:'Wysłano',DELIVERED:'Wysłano',CANCELLED:'Wysłano',PROCESSING:'W realizacji',READY_FOR_SHIPMENT:'W realizacji'}[imported?.fulfillmentStatus]) || 'Nowe';
+      if (window.MosquitoUnified.shouldStartProcessing(currentStatus)) {
+        setOrderAppStatus(id, 'W realizacji');
+        changed = true;
+      }
+    }
+    if (changed) setZamTab('realizacja');
+  }
+  function forwardUnifiedLabels(files, packingNote = "", fileRefs = []) {
+    setMailPreview({imp:{allegroOrderId:"unified-labels",kontoId:""},order:{pozycje:[]},to:"",subject:packingNote ? "Do pakowania — "+files.length+" etykiet PDF" : "Etykiety do realizacji — "+files.length+" PDF",extraNote:packingNote,hasEtykieta:false,extraFiles:files,removedFiles:["zlecenie","etykieta"],_unifiedLabels:true,_unifiedOrderFiles:fileRefs});
     loadRecentEmails();
   }
   async function fetchInvoiceFromAllegro(orderId, firma, kontoIdHint) {
@@ -1984,6 +1997,7 @@ function App() {
       return {};
     }
   });
+  const carrierTracking = window.MSHCarrierTracking.useTracking({items:[...allegroImportResults,...unifiedQueue.records],shipments:allegroShipments,statuses:appStatuses,keyProvider:getWorkerKey,onDispatched:id=>setOrderAppStatus(id,'Wysłano'),isExcluded:item=>orderTrash.has(window.MosquitoUnified.identity(item))});
   const [mailSending, setMailSending] = useState({});
   const [mailPreview, setMailPreview] = useState(null); // {imp, to, subject, content}
   const [emailCfg, setEmailCfg] = useState(() => {
@@ -3948,7 +3962,7 @@ function App() {
       };
       const current = prev[allegroOrderId] || '';
       // Nie nadpisuj Wstrzymano/Problem automatycznie — chyba że użytkownik świadomie zmienia (force)
-      if (!force && status === 'W realizacji' && (current === 'Wstrzymano' || current === 'Problem')) {
+      if (!force && ((['W realizacji','Wysłano'].includes(status) && ['Wstrzymano','Problem'].includes(current)) || (status === 'W realizacji' && current === 'Wysłano'))) {
         return prev;
       }
       if (status) next[allegroOrderId] = status;else delete next[allegroOrderId];
@@ -4573,6 +4587,9 @@ function App() {
         loadRecentEmails();
         setTab("zamowienia"); // wróć do zakładki Zamówienia po wysłaniu
         // Mail wysłany → przesuń do W realizacji
+        if (mailPreview._unifiedLabels) {
+          markUnifiedProcessing(window.MosquitoUnified.processingOrderIds(attachments, mailPreview._unifiedOrderFiles || []));
+        }
         if (!mailPreview._unifiedLabels && imp.allegroOrderId) {
           setOrderAppStatus(imp.allegroOrderId, 'W realizacji');
           setAllegroShipments(prev => {
@@ -7094,33 +7111,6 @@ function App() {
         // brak zmiany statusu w appStatuses
       }
     }
-    // Auto-tracking DPD — sprawdź statusy przesyłek w tle
-    const _sh = JSON.parse(localStorage.getItem('allegro_shipments') || '{}');
-    Object.entries(_sh).forEach(([orderId, sh]) => {
-      if (sh.waybill && sh.carrierId && sh.carrierId.toLowerCase().includes('dpd') && !sh.delivered) {
-        fetch(AUTORESPONDER_URL + '/dpd/track?waybill=' + encodeURIComponent(sh.waybill), {
-          headers: {
-            'x-api-key': getWorkerKey()
-          }
-        }).then(r => r.json()).then(d => {
-          if (d.ok && (d.isPickedUp || d.isDelivered || d.isSent)) {
-            setOrderAppStatus(orderId, 'Wysłano');
-            setAllegroShipments(prev => {
-              const next = {
-                ...prev,
-                [orderId]: {
-                  ...prev[orderId],
-                  delivered: true,
-                  deliveredAt: new Date().toISOString()
-                }
-              };
-              localStorage.setItem('allegro_shipments', JSON.stringify(next));
-              return next;
-            });
-          }
-        }).catch(() => {});
-      }
-    });
     // Nie kasuj allegroOrderIdForForm — przechowaj w ref żeby przyciski działały po zapisie
     const _savedAllegroIdRef = allegroOrderIdForForm;
     setWiadomosc("");
@@ -9664,7 +9654,7 @@ function App() {
       [id]: prev[id] === box ? null : box
     }));
     const renderRow = (imp, idx) => {
-      if (imp._isShopify) return React.createElement(window.MosquitoUnified.ShopRow,{key:window.MosquitoUnified.identity(imp),item:imp,queue:unifiedQueue,status:getEffectiveStatus(imp),onStatus:setOrderAppStatus,keyProvider:getWorkerKey,onForward:forwardUnifiedLabels});
+      if (imp._isShopify) return React.createElement(window.MosquitoUnified.ShopRow,{key:window.MosquitoUnified.identity(imp),item:imp,queue:unifiedQueue,status:getEffectiveStatus(imp),onStatus:setOrderAppStatus,keyProvider:getWorkerKey,onForward:forwardUnifiedLabels,onCreated:id=>markUnifiedProcessing([id]),trackingResult:carrierTracking.results[imp.allegroOrderId]});
       const [kBg, kCol] = imp._isManual ? ['#2a2a3a', '#9a9adf'] : KONTO_COLORS[imp.kontoId] || ['#2a2a2a', '#9a9a9a'];
       const effStatus = getEffectiveStatus(imp);
       const as = appStatuses[imp.allegroOrderId] || '';
@@ -9717,7 +9707,7 @@ function App() {
           cursor: 'pointer',
           accentColor: '#7acf7a'
         }
-      }), React.createElement(window.MosquitoUnified.LabelCheckbox,{item:imp,queue:unifiedQueue}), React.createElement(window.MosquitoUnified.SourceBadge,{item:imp}), isRealizacja && false && /*#__PURE__*/React.createElement("input", {
+      }), React.createElement(window.MosquitoUnified.LabelCheckbox,{item:imp,queue:unifiedQueue}), React.createElement(window.MosquitoUnified.SourceBadge,{item:imp}), React.createElement(window.MSHCarrierTracking.Badge,{result:carrierTracking.results[imp.allegroOrderId]}), isRealizacja && false && /*#__PURE__*/React.createElement("input", {
         type: "checkbox",
         checked: _batchSel.includes(imp.allegroOrderId),
         title: "Dodaj do wysyłki zbiorczej (fioletowy)",
@@ -10747,7 +10737,7 @@ function App() {
         }
       }, imp.nabywcaUlica, " ", imp.nabywcaKod, " ", imp.nabywcaMiasto)), isMosk && React.createElement(window.MosquitoShopify.MosquitoOrderCost,{apiKey:getWorkerKey(),orderKey:"allegro_"+imp.kontoId+"_"+imp.allegroOrderId,order:{firma:_costFirm,pozycje:_costOrders.flatMap(o=>o.pozycje||[])},saleGross:imp._isManual&&!(imp.kwotaBrutto||imp.totalAmount)?null:(imp.kwotaBrutto??imp.totalAmount??null),deliveryGross:imp.deliveryCost||0,currency:imp.kwotaWaluta||"PLN",mixed:!!imp.pozycje?.some(x=>!window.MosquitoShopify.isMosquito({title:x.nazwa||""}))}));
     };
-    return /*#__PURE__*/React.createElement("div", null, React.createElement(window.MosquitoUnified.Toolbar,{queue:unifiedQueue,trash:orderTrash,all:[...operationalImports,...reczneWRealizacji],shipments:allegroShipments,keyProvider:getWorkerKey,onForward:forwardUnifiedLabels}), /*#__PURE__*/React.createElement("div", {
+    return /*#__PURE__*/React.createElement("div", null, React.createElement(window.MosquitoUnified.Toolbar,{queue:unifiedQueue,trash:orderTrash,all:[...operationalImports,...reczneWRealizacji],shipments:allegroShipments,keyProvider:getWorkerKey,onForward:forwardUnifiedLabels,tracking:carrierTracking}), /*#__PURE__*/React.createElement("div", {
       style: {
         display: 'flex',
         alignItems: 'center',
@@ -13604,19 +13594,9 @@ function App() {
         onClick: async () => {
           const sh = allegroShipments[imp.allegroOrderId];
           try {
-            const r = await fetch(AUTORESPONDER_URL + "/shipment/tracking?kontoId=" + sh.kontoId + "&waybill=" + encodeURIComponent(sh.waybill) + "&carrierId=" + encodeURIComponent(sh.carrierId || ""), {
-              headers: {
-                "x-api-key": getWorkerKey()
-              }
-            });
-            const d = await r.json();
-            const events = d.tracking && d.tracking.tracking || [];
-            const last = events[events.length - 1];
-            const msg = last ? `${last.status || ""}: ${last.description || ""} (${last.date || ""})` : JSON.stringify(d.tracking);
-            // Auto-zmień status na Wysłano gdy kurier odebrał
-            const delivered = events.some(e => (e.status || "").includes("DELIVERED") || (e.status || "").includes("PICKED_UP") || (e.status || "").includes("IN_TRANSIT"));
-            if (delivered) setOrderAppStatus(imp.allegroOrderId, "Wysłano");
-            alert("📦 Tracking " + sh.waybill + ":\n" + msg);
+            const result = await window.MSHCarrierTracking.readTracking(imp, allegroShipments, getWorkerKey());
+            if (result.dispatched) setOrderAppStatus(imp.allegroOrderId, 'Wysłano');
+            alert(result.dispatched ? 'Wszystkie paczki przyjęte przez przewoźnika.' : result.state === 'partial' ? 'Przyjęte paczki: '+result.accepted+'/'+result.total : result.state === 'waiting' ? 'Paczka czeka na nadanie.' : 'Brak potwierdzenia nadania.');
           } catch (e) {
             alert("❌ " + e.message);
           }
