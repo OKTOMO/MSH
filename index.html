@@ -3,16 +3,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>MSH — Mobile Sales Hub v20261202.259</title>
-<script src="./order-trash.js?v=20261202.259"></script>
-<script src="./shopify-production.js?v=20261202.259"></script>
-<script src="./carrier-tracking.js?v=20261202.259"></script>
-<script src="./monthly-documents.js?v=20261202.259"></script>
+<title>MSH — Mobile Sales Hub v20261202.260</title>
+<script src="./order-trash.js?v=20261202.260"></script>
+<script src="./shopify-production.js?v=20261202.260"></script>
+<script src="./carrier-tracking.js?v=20261202.260"></script>
+<script src="./monthly-documents.js?v=20261202.260"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="./gallery-messages.js?v=20261120-2"></script>
 <script>
-   window.__MOSK_VERSION='20261202.259';
+   window.__MOSK_VERSION='20261202.260';
   console.log('%cMSH v'+window.__MOSK_VERSION,'color:#7acf7a;font-weight:bold;font-size:14px');
 
   // Rejestracja Service Workera dla Web Push
@@ -17165,6 +17165,8 @@ function App() {
       return d.getFullYear() === statYear && d.getMonth() + 1 === statMonth;
     });
     const matyStats=window.MosquitoShopify.matStatistics(allegroStatRecords||allegroImportResults,shopifyStatRecords,statYear,statMonth,window.MosquitoShopify.manualWithLegacy(manualStatRecords,statYear,statMonth,statMatyMalaExtra,statMatyDuzaExtra));
+    // Rozliczenie kosmetyków obejmuje wyłącznie Allegro Sinlook.
+    const kosmZamMies = zamMies.filter(imp => imp.kontoId === 'sinlook_pl');
     // ── KOSMETYKI — definicja kategorii ──
     const KAT = [{
       nazwa: 'Pomada broda',
@@ -17268,7 +17270,7 @@ function App() {
       return 0;
     });
     let gratisSzt = 0;
-    zamMies.forEach(function (imp) {
+    kosmZamMies.forEach(function (imp) {
       // Iteruj po pozycjach zamówienia
       const pozycje = imp.pozycje && imp.pozycje.length > 0 ? imp.pozycje : [{
         nazwa: imp.offerNames || '',
@@ -17316,7 +17318,7 @@ function App() {
     const pomWart = (pomSzt * 1.85).toFixed(2);
     const razemWart = (parseFloat(gr1Wart) + parseFloat(gr2Wart) + parseFloat(pomWart)).toFixed(2);
     // Kwota sprzedaży brutto kosmetyków — tylko PLN, bez gratisów
-    const kosmSprzedazBrutto = zamMies.reduce(function (s, imp) {
+    const kosmSprzedazBrutto = kosmZamMies.reduce(function (s, imp) {
       var waluta = imp.kwotaWaluta || 'PLN';
       var poz = imp.pozycje && imp.pozycje.length > 0 ? imp.pozycje : [{
         nazwa: imp.offerNames || "",
@@ -17361,7 +17363,7 @@ function App() {
         const s = katSztKor(i);
         rows += '<tr><td style="padding:6px 10px;border-bottom:1px solid #eee">' + k.nazwa + '</td><td style="padding:6px 10px;border-bottom:1px solid #eee;text-align:center">' + s + '</td><td style="padding:6px 10px;border-bottom:1px solid #eee;text-align:center">' + (k.gr === 1 ? 'Gr I' : k.gr === 2 ? 'Gr II' : 'Pomadka') + '</td></tr>';
       });
-      return '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:600px">' + '<h2 style="color:#1a3a1a">Zestawienie kosmetyków — ' + m + '</h2>' + '<table style="border-collapse:collapse;width:100%">' + '<thead><tr style="background:#1a3a1a;color:#fff">' + '<th style="padding:8px 10px;text-align:left">Produkt</th>' + '<th style="padding:8px 10px">Ilość sprzed.</th>' + '<th style="padding:8px 10px">Grupa</th>' + '</tr></thead><tbody>' + rows + '</tbody></table>' + '<div style="margin-top:16px;padding:12px;background:#f5f5f5;border-radius:6px">' + '<b>Podsumowanie:</b><br>' + 'Gr I: ' + gr1Szt + ' szt sprzedanych → <b>' + gr1Fakt + ' szt na fakturze</b> × 19,50 zł = <b>' + gr1Wart + ' zł</b><br>' + 'Gr II: ' + gr2Szt + ' szt sprzedanych → <b>' + gr2Fakt + ' szt na fakturze</b> × 24,00 zł = <b>' + gr2Wart + ' zł</b><br>' + 'Pomadki: <b>' + pomSzt + ' szt</b> × 1,85 zł = <b>' + pomWart + ' zł</b><br><br>' + '<b style="font-size:16px">RAZEM: ' + razemWart + ' zł netto</b>' + (gratisSzt > 0 ? '<br><small>Gratisy (0,01 zł): ' + gratisSzt + ' szt — pominięte</small>' : '') + '</div></div>';
+      return '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:600px">' + '<h2 style="color:#1a3a1a">Zestawienie kosmetyków Sinlook — ' + m + '</h2>' + '<table style="border-collapse:collapse;width:100%">' + '<thead><tr style="background:#1a3a1a;color:#fff">' + '<th style="padding:8px 10px;text-align:left">Produkt</th>' + '<th style="padding:8px 10px">Ilość sprzed.</th>' + '<th style="padding:8px 10px">Grupa</th>' + '</tr></thead><tbody>' + rows + '</tbody></table>' + '<div style="margin-top:16px;padding:12px;background:#f5f5f5;border-radius:6px">' + '<b>Podsumowanie:</b><br>' + 'Gr I: ' + gr1Szt + ' szt sprzedanych → <b>' + gr1Fakt + ' szt na fakturze</b> × 19,50 zł = <b>' + gr1Wart + ' zł</b><br>' + 'Gr II: ' + gr2Szt + ' szt sprzedanych → <b>' + gr2Fakt + ' szt na fakturze</b> × 24,00 zł = <b>' + gr2Wart + ' zł</b><br>' + 'Pomadki: <b>' + pomSzt + ' szt</b> × 1,85 zł = <b>' + pomWart + ' zł</b><br><br>' + '<b style="font-size:16px">RAZEM: ' + razemWart + ' zł netto</b>' + (gratisSzt > 0 ? '<br><small>Gratisy (0,01 zł): ' + gratisSzt + ' szt — pominięte</small>' : '') + '</div></div>';
     }
     async function wyslijMail() {
       const adres = prompt('Adres e-mail producenta:', localStorage.getItem('kosm_mail_producenta') || '');
@@ -17377,7 +17379,7 @@ function App() {
           },
           body: JSON.stringify({
             to: adres,
-            subject: 'Zestawienie kosmetyków — ' + m,
+            subject: 'Zestawienie kosmetyków Sinlook — ' + m,
             content: buildMailHtml()
           })
         });
@@ -17481,7 +17483,7 @@ function App() {
         color: '#9a9adf',
         fontSize: 14
       }
-    }, "💄 Kosmetyki · Allegro (w tym ALBAMA)"), /*#__PURE__*/React.createElement("div", {
+    }, "💄 Kosmetyki · Allegro Sinlook"), /*#__PURE__*/React.createElement("div", {
       style: {
         display: 'flex',
         gap: 6
