@@ -548,7 +548,7 @@
     });
     const label=forward=>run(async()=>{
       const file=await readLabel(item,{},keyProvider());
-      if(forward)onForward([file],packingNote([item]),labelFileRefs([item]));else download(file);
+      if(forward)onForward([file],packingNote([item]),labelFileRefs([item]),[item]);else download(file);
     });
     function input(name,label,type,attrs={}){
       return h('label',{key:name,style:{display:'grid',gap:4}},label,h('input',{style:ui,type,value:parcel[name],...attrs,onChange:e=>{setQuote(null);setParcel(previous=>({...previous,[name]:e.target.value}));}}));
@@ -617,7 +617,7 @@
   function LabelCheckbox({item,queue}){return root.React.createElement('input',{type:'checkbox','aria-label':'Zaznacz zamówienie: '+sourceName(item)+' '+(item._shopifyOrder?.number||item.allegroOrderId),title:'Zaznacz do usunięcia, pobrania etykiety lub przekazania',checked:queue.selection.includes(identity(item)),onChange:()=>queue.toggle(identity(item)),style:{width:18,height:18,accentColor:'#b59aff'}});}
   function Toolbar({queue,trash,all,shipments,keyProvider,onForward,tracking}){
     const R=root.React,h=R.createElement,[busy,setBusy]=R.useState(false),[message,setMessage]=R.useState('');
-    async function labels(forward){setBusy(true);setMessage('Pobieram etykiety…');try{const files=await collectLabels(queue.selection,all,shipments,keyProvider());const selected=all.filter(item=>queue.selection.includes(identity(item)));if(forward)onForward(files,packingNote(selected),labelFileRefs(selected));else files.forEach(download);setMessage('Pobrano '+files.length+' etykiet.');}catch(e){setMessage(e.message);}finally{setBusy(false);}}
+    async function labels(forward){setBusy(true);setMessage('Pobieram etykiety…');try{const files=await collectLabels(queue.selection,all,shipments,keyProvider());const selected=all.filter(item=>queue.selection.includes(identity(item)));if(forward)onForward(files,packingNote(selected),labelFileRefs(selected),selected);else files.forEach(download);setMessage('Pobrano '+files.length+' etykiet.');}catch(e){setMessage(e.message);}finally{setBusy(false);}}
     return h('section',{'aria-label':'Wspólna obsługa zamówień',style:{padding:14,background:'#0e1b2a',border:'1px solid #284159',borderRadius:10,marginBottom:12}},
       h('strong',null,'Jedna kolejka: Allegro + sklepy'),h('p',{style:{fontSize:12,color:'#a3bccd',margin:'7px 0'}},'A = Allegro · S = sklep. Zakładki sklepów zachowują archiwum. Status realizacji jest wspólny, dane sklepu pokazują stan z importu.'),
       h('div',{style:{display:'flex',gap:7,flexWrap:'wrap'}},...Object.entries(STORES).map(([s,c])=>{const info=queue.sources[s];return h('span',{key:s,style:{...ui,cursor:'default',fontSize:12,color:info?.ok===false?'#ffb99e':'#bddccf'}},'S · '+c.label+': '+(!info?'sprawdzam…':info.ok?info.count+' odebranych'+(!info.connected?' · import niepołączony':''):info.error+' · zachowano poprzednią listę'));})),

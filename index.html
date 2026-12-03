@@ -3,17 +3,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>MSH — Mobile Sales Hub v20261203.263</title>
-<script src="./order-trash.js?v=20261203.263"></script>
-<script src="./shopify-production.js?v=20261203.263"></script>
-<script src="./carrier-tracking.js?v=20261203.263"></script>
-<script src="./monthly-documents.js?v=20261203.263"></script>
-<script src="./albama-fakturownia.js?v=20261203.263"></script>
+<title>MSH — Mobile Sales Hub v20261203.264</title>
+<script src="./order-trash.js?v=20261203.264"></script>
+<script src="./shopify-production.js?v=20261203.264"></script>
+<script src="./carrier-tracking.js?v=20261203.264"></script>
+<script src="./monthly-documents.js?v=20261203.264"></script>
+<script src="./label-recipients.js?v=20261203.264"></script>
+<script src="./albama-fakturownia.js?v=20261203.264"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="./gallery-messages.js?v=20261120-2"></script>
 <script>
-   window.__MOSK_VERSION='20261203.263';
+   window.__MOSK_VERSION='20261203.264';
   console.log('%cMSH v'+window.__MOSK_VERSION,'color:#7acf7a;font-weight:bold;font-size:14px');
 
   // Rejestracja Service Workera dla Web Push
@@ -1805,8 +1806,8 @@ function App() {
     }
     if (changed) setZamTab('realizacja');
   }
-  function forwardUnifiedLabels(files, packingNote = "", fileRefs = []) {
-    setMailPreview({imp:{allegroOrderId:"unified-labels",kontoId:""},order:{pozycje:[]},to:"",subject:packingNote ? "Do pakowania — "+files.length+" etykiet PDF" : "Etykiety do realizacji — "+files.length+" PDF",extraNote:packingNote,hasEtykieta:false,extraFiles:files,removedFiles:["zlecenie","etykieta"],_unifiedLabels:true,_unifiedOrderFiles:fileRefs});
+  function forwardUnifiedLabels(files, packingNote = "", fileRefs = [], labelItems = []) {
+    setMailPreview({imp:{allegroOrderId:"unified-labels",kontoId:""},order:{pozycje:[]},to:"",subject:packingNote ? "Do pakowania — "+files.length+" etykiet PDF" : "Etykiety do realizacji — "+files.length+" PDF",extraNote:packingNote,hasEtykieta:false,extraFiles:files,removedFiles:["zlecenie","etykieta"],_unifiedLabels:true,_unifiedOrderFiles:fileRefs,_labelItems:labelItems});
     loadRecentEmails();
   }
   async function fetchInvoiceFromAllegro(orderId, firma, kontoIdHint) {
@@ -2002,7 +2003,12 @@ function App() {
   });
   const carrierTracking = window.MSHCarrierTracking.useTracking({items:[...allegroImportResults,...unifiedQueue.records],shipments:allegroShipments,statuses:appStatuses,keyProvider:getWorkerKey,onDispatched:id=>setOrderAppStatus(id,'Wysłano'),isExcluded:item=>orderTrash.has(window.MosquitoUnified.identity(item))});
   const [mailSending, setMailSending] = useState({});
-  const [mailPreview, setMailPreview] = useState(null); // {imp, to, subject, content}
+  const [mailPreview, setMailPreviewRaw] = useState(null);
+  function setMailPreview(next) {
+    if(typeof next==='function'||!next)return setMailPreviewRaw(next);
+    let cfg={};try{cfg=JSON.parse(localStorage.getItem('email_produkcji_config')||'{}');}catch{}
+    setMailPreviewRaw(window.MSHLabelRecipients.preview(next,cfg,allegroImportResults));
+  } // {imp, to, subject, content}
   const [emailCfg, setEmailCfg] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('email_produkcji_config') || '{}');
@@ -4104,10 +4110,12 @@ function App() {
       if (!d.ok) return;
       const changed = [];
       // Email config
+      d.email = d.email || d.email_produkcji_config;
       if (d.email) {
         const localEmail = JSON.parse(localStorage.getItem('email_produkcji_config') || '{}');
         const remoteEmail = {
           emailProdukcji: d.email.emailProdukcji || localEmail.emailProdukcji || '',
+          emailKosmetyki: d.email.emailKosmetyki || localEmail.emailKosmetyki || '',
           emailNadawca: d.email.emailNadawca || localEmail.emailNadawca || '',
           emailNazwaNadawcy: d.email.emailNazwaNadawcy || localEmail.emailNazwaNadawcy || '',
           emailPodpis: d.email.emailPodpis || localEmail.emailPodpis || ''
@@ -13730,7 +13738,8 @@ function App() {
       color: "#4a7a9a",
       whiteSpace: "nowrap"
     }
-  }, "Do:"), /*#__PURE__*/React.createElement("input", {
+  }, "Do:"), mailPreview._recipientHint && React.createElement("span", {role:"status"}, mailPreview._recipientHint), /*#__PURE__*/React.createElement("input", {
+    "aria-label": "Odbiorca etykiet",
     value: mailPreview.to,
     onChange: e => setMailPreview(p => ({
       ...p,
@@ -22887,7 +22896,7 @@ function App() {
       color: "#4a7a5a",
       marginBottom: 12
     }
-  }, "Adres na który wysyłane są zlecenia do produkcji (np. biuro@superis.pl)."), [["emailProdukcji", "Email produkcji (odbiorca)", "text", "biuro@superis.pl"], ["emailNadawca", "Email nadawcy (Zoho)", "text", "biuro@oktomo.pl"], ["emailNazwaNadawcy", "Nazwa nadawcy", "text", "Zamówienia"], ["emailPodpis", "Podpis (imię i telefon)", "text", "Piotr Rudnicki 605 361 191"]].map(([key, label, type, ph]) => /*#__PURE__*/React.createElement("div", {
+  }, "Adres na który wysyłane są zlecenia do produkcji (np. biuro@superis.pl)."), [["emailProdukcji", "Email produkcji (odbiorca)", "text", "biuro@superis.pl"], ["emailKosmetyki", "Odbiorca etykiet kosmetyków", "email", "Adres odbiorcy kosmetyków"], ["emailNadawca", "Email nadawcy (Zoho)", "text", "biuro@oktomo.pl"], ["emailNazwaNadawcy", "Nazwa nadawcy", "text", "Zamówienia"], ["emailPodpis", "Podpis (imię i telefon)", "text", "Piotr Rudnicki 605 361 191"]].map(([key, label, type, ph]) => /*#__PURE__*/React.createElement("div", {
     key: key,
     style: {
       marginBottom: 10
@@ -22914,6 +22923,7 @@ function App() {
       const get = k => document.getElementById('emailcfg_' + k)?.value || '';
       const c = {
         emailProdukcji: get('emailProdukcji'),
+        emailKosmetyki: get('emailKosmetyki'),
         emailNadawca: get('emailNadawca'),
         emailNazwaNadawcy: get('emailNazwaNadawcy'),
         emailPodpis: get('emailPodpis')
@@ -22931,6 +22941,7 @@ function App() {
             zohoFromEmail: c.emailNadawca || 'biuro@oktomo.pl',
             zohoFromName: c.emailNazwaNadawcy || 'Zamówienia',
             emailProdukcji: c.emailProdukcji || '',
+            emailKosmetyki: c.emailKosmetyki || '',
             emailPodpis: c.emailPodpis || ''
           }
         })
@@ -26198,7 +26209,8 @@ function App() {
       whiteSpace: "nowrap",
       fontSize: 13
     }
-  }, "Do:"), /*#__PURE__*/React.createElement("input", {
+  }, "Do:"), mailPreview._recipientHint && React.createElement("span", {role:"status"}, mailPreview._recipientHint), /*#__PURE__*/React.createElement("input", {
+    "aria-label": "Odbiorca etykiet",
     value: mailPreview.to,
     onChange: e => setMailPreview(p => ({
       ...p,
