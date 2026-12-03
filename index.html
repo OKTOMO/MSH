@@ -3,16 +3,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>MSH — Mobile Sales Hub v20261202.260</title>
-<script src="./order-trash.js?v=20261202.260"></script>
-<script src="./shopify-production.js?v=20261202.260"></script>
-<script src="./carrier-tracking.js?v=20261202.260"></script>
-<script src="./monthly-documents.js?v=20261202.260"></script>
+<title>MSH — Mobile Sales Hub v20261203.261</title>
+<script src="./order-trash.js?v=20261203.261"></script>
+<script src="./shopify-production.js?v=20261203.261"></script>
+<script src="./carrier-tracking.js?v=20261203.261"></script>
+<script src="./monthly-documents.js?v=20261203.261"></script>
+<script src="./albama-fakturownia.js?v=20261203.261"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="./gallery-messages.js?v=20261120-2"></script>
 <script>
-   window.__MOSK_VERSION='20261202.260';
+   window.__MOSK_VERSION='20261203.261';
   console.log('%cMSH v'+window.__MOSK_VERSION,'color:#7acf7a;font-weight:bold;font-size:14px');
 
   // Rejestracja Service Workera dla Web Push
@@ -254,6 +255,7 @@ const KONTO_DO_FIRMY = {
   "sinlook_pl": "F",
   "arlis_pl": "AR",
   "everis_pl": "E",
+  "albama_pl": "AP",
   "albama_eu": "AP",
   "pedroshop_pl_365": "AP"
 };
@@ -4639,11 +4641,14 @@ function App() {
     AT: 20,
     FR: 20
   };
+  function fkConfig(firmaId) { return window.MSHAlbamaInvoices.config(firmaId, fakturowniaConfig); }
+  async function fkResolve(firmaId) { return window.MSHAlbamaInvoices.resolve(firmaId, fakturowniaConfig, getWorkerKey()); }
+  function fkFetch(url, options, cfg) { return window.MSHAlbamaInvoices.invoiceFetch(url, options, cfg, getWorkerKey()); }
   async function createFakturowniaInvoice(imp, order) {
-    const cfg = fakturowniaConfig;
+    const firmaId = KONTO_DO_FIRMY[imp.kontoId] || order?.firma || 'F';
+    const cfg = await fkResolve(firmaId);
     if (!cfg.token || !cfg.domain) throw new Error('Brak konfiguracji Fakturowni — uzupełnij w Admin → Fakturownia');
-    const firmaId = KONTO_DO_FIRMY[imp.kontoId] || KONTO_DO_FIRMY[order?.firma] || 'F';
-    const deptId = FAKTUROWNIA_DEPT[firmaId];
+    const deptId = cfg.serverAlbama ? cfg.departmentId : FAKTUROWNIA_DEPT[firmaId];
     const kraj = (imp.klientKraj || 'PL').toUpperCase();
     const vat = kraj === 'PL' ? 23 : OSS_RATES[kraj] || 23;
     const useOss = kraj !== 'PL' ? 1 : 0;
@@ -4685,14 +4690,14 @@ function App() {
         }]
       }
     };
-    const resp = await fetch(`https://${cfg.domain}/invoices.json`, {
+    const resp = await fkFetch(`https://${cfg.domain}/invoices.json`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json'
       },
       body: JSON.stringify(payload)
-    });
+    }, cfg);
     if (!resp.ok) {
       const err = await resp.json().catch(() => ({}));
       throw new Error(JSON.stringify(err));
@@ -4700,7 +4705,7 @@ function App() {
     return await resp.json();
   }
   async function handleFakturownia(imp, order) {
-    const cfg = fakturowniaConfig;
+    const cfg = fkConfig(KONTO_DO_FIRMY[imp?.kontoId] || order?.firma || 'F');
     if (!cfg.token || !cfg.domain) {
       alert('Uzupełnij konfigurację Fakturowni w Admin → Fakturownia');
       return;
@@ -4774,7 +4779,8 @@ function App() {
       // lokalnej kupujacego). Dropdown nizej pozwala to recznie zmienic w razie potrzeby.
       waluta: (src.kwotaWaluta || 'PLN').toUpperCase(),
       krajNabywcy: fakBuyerCountry(src.krajNabywcy || src.klientKraj || imp?.klientKraj, src.nabywcaNip),
-      rodzajNumeru: src.rodzajNumeru || 'auto'
+      rodzajNumeru: src.rodzajNumeru || 'auto',
+      firma: KONTO_DO_FIRMY[imp?.kontoId] || order?.firma || imp?.firma || 'F'
     };
     const _allegroId = imp?.allegroOrderId || order?.allegroOrderId || '';
     const _hasMeaningfulId = _allegroId && !_allegroId.startsWith('manual_');
@@ -4797,7 +4803,7 @@ function App() {
       });
     }, 8000);
     // B4 fix: auto-fetch NIP z Allegro jeśli jest allegroOrderId a brak NIP
-    const _firma = imp?.firma || order?.firma || 'F';
+    const _firma = KONTO_DO_FIRMY[imp?.kontoId] || imp?.firma || order?.firma || 'F';
     const _kontaMap = {
       F: 'favo5',
       AR: 'arlis_pl',
@@ -4934,8 +4940,10 @@ function App() {
     return null;
   }
   async function wyslijFakture() {
-    if (!fakModal) return;
-    const cfg = fakturowniaConfig;
+    if (!fakModal || fakModal.sending) return;
+    const _invoiceFirma = KONTO_DO_FIRMY[fakModal.imp?.kontoId] || fakModal.order?.firma || fakModal.form?.firma || 'F';
+    let cfg;
+    try { cfg = await fkResolve(_invoiceFirma); } catch (e) { alert(e.message); return; }
     if (!cfg.token || !cfg.domain) {
       alert('Uzupełnij konfigurację Fakturowni w Admin → Fakturownia');
       return;
@@ -4953,8 +4961,8 @@ function App() {
       const f = fakModal.form;
       const order = fakModal.order;
       const imp = fakModal.imp;
-      const firmaId = order?.firma || KONTO_DO_FIRMY[imp?.kontoId] || f.firma || 'F';
-      const deptId = FAKTUROWNIA_DEPT[firmaId] || FAKTUROWNIA_DEPT['F'];
+      const firmaId = KONTO_DO_FIRMY[imp?.kontoId] || order?.firma || f.firma || 'F';
+      const deptId = cfg.serverAlbama ? cfg.departmentId : FAKTUROWNIA_DEPT[firmaId] || FAKTUROWNIA_DEPT['F'];
       const kwota = parseFloat(f.kwota) || 0;
       const buyerCompany = !!f.nip;
       const buyerFullName = f.nazwaFirmy || f.imie || '';
@@ -5031,14 +5039,14 @@ function App() {
           }]
         }
       };
-      const resp = await fetch(`https://${cfg.domain}/invoices.json`, {
+      const resp = await fkFetch(`https://${cfg.domain}/invoices.json`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json'
         },
         body: JSON.stringify(payload)
-      });
+      }, cfg);
       if (!resp.ok) {
         const err = await resp.json().catch(() => ({}));
         throw new Error(JSON.stringify(err));
@@ -5060,7 +5068,7 @@ function App() {
               fakturowniaId: inv.id,
               allegroOrderId: orderId,
               kontoId: _imp?.kontoId || _ord?.kontoId || '',
-              firma: _ord?.firma || KONTO_DO_FIRMY[_imp?.kontoId || ''] || _f?.firma || 'F',
+              firma: KONTO_DO_FIRMY[_imp?.kontoId || ''] || _ord?.firma || _f?.firma || 'F',
               klientNazwa: _f?.nazwaFirmy || _f?.imie || _imp?.klientImie || _ord?.klientImie || '',
               klientMiasto: _imp?.klientMiasto || _ord?.klientMiasto || '',
               klientUlica: _imp?.klientUlica || _ord?.klientUlica || '',
@@ -5109,7 +5117,7 @@ function App() {
 
   // Dołącza PDF faktury z Fakturowni do zamówienia Allegro
   async function attachInvoiceToAllegro(allegroOrderId, kontoId, inv) {
-    const cfg = fakturowniaConfig;
+    const cfg = fkConfig(KONTO_DO_FIRMY[kontoId] || 'F');
     if (!cfg.token || !cfg.domain) {
       alert('Uzupełnij konfigurację Fakturowni w Admin → Fakturownia');
       return;
@@ -8100,7 +8108,7 @@ function App() {
       color: '#afffaf',
       marginBottom: 12
     }
-  }, "🧾 Konfiguracja Fakturowni"), /*#__PURE__*/React.createElement("div", {
+  }, "🧾 Konfiguracja Fakturowni"), React.createElement(window.MSHAlbamaInvoices.Panel, {getKey:getWorkerKey}), /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'flex',
       flexDirection: 'column',
@@ -10338,7 +10346,7 @@ function App() {
             // Użyj konfiguracji odpowiedniej firmy
             const _allCfg = JSON.parse(localStorage.getItem('fakturownia_all_configs') || '{}');
             const _firma = KONTO_DO_FIRMY[imp.kontoId] || 'F';
-            const _cfg = _allCfg[_firma] || JSON.parse(localStorage.getItem('fakturownia_config') || '{}');
+            const _cfg = fkConfig(_firma);
             fetch(WORKER_URL + '/allegro/invoice/attach', {
               method: 'POST',
               headers: {
@@ -10430,7 +10438,7 @@ function App() {
       }, "💬"), /*#__PURE__*/React.createElement("button", {
         onClick: () => {
           const ord = orders.find(o => o.allegroOrderId === imp.allegroOrderId);
-          handleFakturownia(imp, ord);
+          openFakModal(imp, ord || null, true);
         },
         title: "Wystaw fakturę w Fakturowni",
         style: {
@@ -12315,7 +12323,7 @@ function App() {
     })()), (() => {
       // ── Zakładka Faktury w module zamówień ──
       if (zamTab === 'faktury_zam') {
-        const cfg = fakturowniaConfig;
+        const cfg = fkConfig(currentProfile.id);
         // Sprawdź czy faktura istnieje - po kluczu LUB po NIP/nazwie (dla faktur z Fakturowni)
         const _invValues = Object.values(invoicesSent);
         function _hasFaktura(imp) {
@@ -12397,17 +12405,17 @@ function App() {
             }
             try {
               // Przez workera żeby ominąć CORS
-              const r = await fetch(AUTORESPONDER_URL + '/fakturownia/invoices?token=' + encodeURIComponent(cfg.token) + '&domain=' + encodeURIComponent(cfg.domain) + '&period=all&per_page=100&page=1', {
+              const r = await fkFetch(AUTORESPONDER_URL + '/fakturownia/invoices?token=' + encodeURIComponent(cfg.token) + '&domain=' + encodeURIComponent(cfg.domain) + '&period=all&per_page=100&page=1', {
                 headers: {
                   'x-api-key': getWorkerKey()
                 }
-              });
+              }, cfg);
               if (!r.ok) throw new Error('Błąd workera: ' + r.status);
               const rd = await r.json();
               if (!rd.ok) throw new Error('Błąd Fakturowni: ' + rd.status);
               const invList = rd.invoices || [];
               let added = 0;
-              if (invList.length > 0) console.log('Fakturownia sample invoice:', JSON.stringify(invList[0]));
+              // Do not log invoice/customer data.
               setInvoicesSent(prev => {
                 const next = {
                   ...prev
@@ -12415,15 +12423,16 @@ function App() {
                 (invList || []).forEach(function (inv) {
                   // Sprawdź czy już mamy tę fakturę (po fakturowniaId)
                   const exists = Object.values(next).some(function (v) {
-                    return v.id === inv.id || v.fakturowniaId === inv.id;
+                    return (cfg.serverAlbama ? v.firma === 'AP' : v.firma !== 'AP') && (String(v.id) === String(inv.id) || String(v.fakturowniaId) === String(inv.id));
                   });
                   if (!exists) {
                     // Spróbuj dopasować do zamówienia po NIP
                     const nip = (inv.buyer_tax_no || '').replace(/[^0-9]/g, '');
                     const matchedImp = allegroImportResults.find(function (i) {
+                      if (cfg.serverAlbama) return KONTO_DO_FIRMY[i.kontoId] === 'AP' && !!inv.oid && String(i.allegroOrderId) === String(inv.oid);
                       return (i.nip || '').replace(/[^0-9]/g, '') === nip && nip;
                     });
-                    const orderId = matchedImp ? matchedImp.allegroOrderId : 'fakturownia_' + inv.id;
+                    const orderId = matchedImp ? matchedImp.allegroOrderId : (cfg.serverAlbama ? 'fakturownia_AP_' : 'fakturownia_') + inv.id;
                     // Zachowaj istniejące dane ręczne (opis, email itd.)
                     const existing = next[orderId] || {};
                     next[orderId] = {
@@ -12439,8 +12448,8 @@ function App() {
                       waluta: inv.currency || 'PLN',
                       klientNazwa: inv.buyer_name || inv.client_name || existing.klientNazwa || '',
                       klientMiasto: inv.buyer_city || existing.klientMiasto || '',
-                      firma: inv.department_id === 1978591 ? 'E' : inv.department_id === 1978589 ? 'AR' : inv.department_id === 1978585 ? 'F' : 'F',
-                      kontoId: inv.department_id === 1978591 ? 'everis_pl' : inv.department_id === 1978589 ? 'arlis_pl' : inv.department_id === 1978585 ? 'favo5' : 'favo5',
+                      firma: cfg.serverAlbama ? 'AP' : inv.department_id === 1978591 ? 'E' : inv.department_id === 1978589 ? 'AR' : inv.department_id === 1978585 ? 'F' : 'F',
+                      kontoId: cfg.serverAlbama ? 'albama_eu' : inv.department_id === 1978591 ? 'everis_pl' : inv.department_id === 1978589 ? 'arlis_pl' : inv.department_id === 1978585 ? 'favo5' : 'favo5',
                       offerNames: inv.description || inv.seller_name || existing.offerNames || '',
                       kind: inv.kind || 'vat',
                       opiszReczny: existing.opiszReczny || '',
@@ -12451,7 +12460,7 @@ function App() {
                   } else {
                     // Faktura już istnieje — tylko uzupełnij brakujące dane, nie nadpisuj ręcznych
                     const existKey = Object.keys(next).find(function (k) {
-                      return next[k].id === inv.id || next[k].fakturowniaId === inv.id;
+                      return (cfg.serverAlbama ? next[k].firma === 'AP' : next[k].firma !== 'AP') && (String(next[k].id) === String(inv.id) || String(next[k].fakturowniaId) === String(inv.id));
                     });
                     if (existKey) {
                       const ex = next[existKey];
@@ -12720,6 +12729,7 @@ function App() {
           const q = fakturySearch.toLowerCase();
           return (fv.klientNazwa || '').toLowerCase().includes(q) || (fv.number || '').toLowerCase().includes(q) || (fv.klientMiasto || '').toLowerCase().includes(q) || (fv.offerNames || '').toLowerCase().includes(q);
         }).map((fv, i) => {
+          const cfg = fkConfig(fv.firma || KONTO_DO_FIRMY[fv.kontoId] || 'F');
           const zebra = i % 2 === 0;
           const imp = allegroImportResults.find(x => x.allegroOrderId === fv.allegroOrderId);
           const FIRMA_LABEL = {
@@ -24823,7 +24833,7 @@ function App() {
           date: new Date().toISOString().slice(0, 10),
           allegroOrderId: _oid,
           kontoId: fakModal.imp?.kontoId || '',
-          firma: fakModal.order?.firma || 'F',
+          firma: fakModal.order?.firma || KONTO_DO_FIRMY[fakModal.imp?.kontoId] || fakModal.form?.firma || 'F',
           klientNazwa: fakModal.form?.nazwaFirmy || fakModal.form?.imie || fakModal.imp?.klientImie || '',
           klientMiasto: fakModal.form?.miasto || fakModal.imp?.klientMiasto || '',
           kwota: parseFloat(fakModal.form?.kwota) || 0,
