@@ -3,17 +3,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>MSH — Mobile Sales Hub v20261203.261</title>
-<script src="./order-trash.js?v=20261203.261"></script>
-<script src="./shopify-production.js?v=20261203.261"></script>
-<script src="./carrier-tracking.js?v=20261203.261"></script>
-<script src="./monthly-documents.js?v=20261203.261"></script>
-<script src="./albama-fakturownia.js?v=20261203.261"></script>
+<title>MSH — Mobile Sales Hub v20261203.262</title>
+<script src="./order-trash.js?v=20261203.262"></script>
+<script src="./shopify-production.js?v=20261203.262"></script>
+<script src="./carrier-tracking.js?v=20261203.262"></script>
+<script src="./monthly-documents.js?v=20261203.262"></script>
+<script src="./albama-fakturownia.js?v=20261203.262"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="./gallery-messages.js?v=20261120-2"></script>
 <script>
-   window.__MOSK_VERSION='20261203.261';
+   window.__MOSK_VERSION='20261203.262';
   console.log('%cMSH v'+window.__MOSK_VERSION,'color:#7acf7a;font-weight:bold;font-size:14px');
 
   // Rejestracja Service Workera dla Web Push
@@ -24464,7 +24464,7 @@ function App() {
       color: '#afffaf',
       marginBottom: 14
     }
-  }, "🧾 Wystaw fakturę — ", fakModal.order?.numerZlecenia || fakModal.imp?.klientImie || 'nowe'), kontrahenci.length > 0 && /*#__PURE__*/React.createElement("div", {
+  }, "🧾 Wystaw fakturę — ", fakModal.order?.numerZlecenia || fakModal.imp?.klientImie || 'nowe'), React.createElement('p', {role:'status',style:{color:'#afffaf',marginBottom:14}}, 'Sprzedawca: ', (KONTO_DO_FIRMY[fakModal.imp?.kontoId] || fakModal.order?.firma || fakModal.form?.firma) === 'AP' ? 'ALBAMA — albama.fakturownia.pl' : (FIRMY.find(f=>f.kod===(KONTO_DO_FIRMY[fakModal.imp?.kontoId] || fakModal.order?.firma || fakModal.form?.firma || 'F'))?.nazwa || 'Sprawdź firmę')), kontrahenci.length > 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       marginBottom: 10
     }
