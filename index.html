@@ -3,18 +3,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>MSH — Mobile Sales Hub v20261203.264</title>
-<script src="./order-trash.js?v=20261203.264"></script>
-<script src="./shopify-production.js?v=20261203.264"></script>
-<script src="./carrier-tracking.js?v=20261203.264"></script>
-<script src="./monthly-documents.js?v=20261203.264"></script>
-<script src="./label-recipients.js?v=20261203.264"></script>
-<script src="./albama-fakturownia.js?v=20261203.264"></script>
+<title>MSH — Mobile Sales Hub v20261203.265</title>
+<script src="./order-trash.js?v=20261203.265"></script>
+<script src="./shopify-production.js?v=20261203.265"></script>
+<script src="./carrier-tracking.js?v=20261203.265"></script>
+<script src="./monthly-documents.js?v=20261203.265"></script>
+<script src="./label-recipients.js?v=20261203.265"></script>
+<script src="./albama-fakturownia.js?v=20261203.265"></script>
+<script src="./main-fakturownia.js?v=20261203.265"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="./gallery-messages.js?v=20261120-2"></script>
 <script>
-   window.__MOSK_VERSION='20261203.264';
+   window.__MOSK_VERSION='20261203.265';
   console.log('%cMSH v'+window.__MOSK_VERSION,'color:#7acf7a;font-weight:bold;font-size:14px');
 
   // Rejestracja Service Workera dla Web Push
@@ -12399,7 +12400,7 @@ function App() {
             sending: false
           });
         };
-        return /*#__PURE__*/React.createElement("div", null, cfg.serverAlbama && React.createElement(window.MSHAlbamaInvoices.Panel, {getKey:getWorkerKey}), /*#__PURE__*/React.createElement("div", {
+        return /*#__PURE__*/React.createElement("div", null, cfg.serverAlbama && React.createElement(window.MSHAlbamaInvoices.Panel, {getKey:getWorkerKey}), cfg.serverMain && React.createElement(window.MSHAlbamaInvoices.MainPanel, {company:cfg.company,getKey:getWorkerKey}), /*#__PURE__*/React.createElement("div", {
           style: {
             display: 'flex',
             justifyContent: 'flex-end',
