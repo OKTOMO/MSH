@@ -511,8 +511,8 @@
     if(order.cancelled)reasons.push('Zamówienie jest anulowane.');
     if(order.financialStatus!=='paid')reasons.push('Zamówienie nie jest opłacone.');
     if(order.fulfillmentStatus!=='unfulfilled')reasons.push(order.fulfillmentStatus==='fulfilled'?'Zamówienie jest już zrealizowane.':'Sprawdź stan realizacji w Shopify.');
-    if(!/^Paczkomat InPost(?:\s|$)/iu.test(order.shippingMethod||''))reasons.push('Bezpośrednie nadanie tej metody dostawy nie jest jeszcze dostępne.');
-    else if(!order.pickupPoint)reasons.push('Brak wybranego Paczkomatu. Klient wybiera go po płatności. Odśwież zamówienie po wyborze punktu.');
+    if(!/^(?:Paczkomat InPost|Kurier InPost)(?:\s|$)/iu.test(order.shippingMethod||''))reasons.push('Bezpośrednie nadanie tej metody dostawy nie jest jeszcze dostępne.');
+    else if(/^Paczkomat InPost(?:\s|$)/iu.test(order.shippingMethod||'')&&!order.pickupPoint)reasons.push('Brak wybranego Paczkomatu. Klient wybiera go po płatności. Odśwież zamówienie po wyborze punktu.');
     const a=order.shipping||{};
     if(a.countryCode!=='PL')reasons.push('Nadawanie jest dostępne tylko w Polsce.');
     if(![a.name,a.address1,a.postcode,a.city,a.phone,order.email].every(v=>typeof v==='string'&&v.trim()))reasons.push('Brakuje pełnych danych kontaktowych lub adresu odbiorcy.');
@@ -524,9 +524,9 @@
     const R=root.React,h=R.createElement,o=item._shopifyOrder;
     const [state,setState]=R.useState(null),[busy,setBusy]=R.useState(false),[message,setMessage]=R.useState('');
     const [existingId,setExistingId]=R.useState(''),[verified,setVerified]=R.useState(false),[quote,setQuote]=R.useState(null),[quoteBusy,setQuoteBusy]=R.useState(false),[customSize,setCustomSize]=R.useState(false),[retry,setRetry]=R.useState(0);
-    const description=cosmeticLabel(o);
+    const description=cosmeticLabel(o),locker=/^Paczkomat InPost(?:\s|$)/iu.test(o.shippingMethod||'');
     const previousDescription=R.useRef(description.content);
-    const [parcel,setParcel]=R.useState({weight:'',length:'',width:'',height:'',pickupPoint:o.pickupPoint||'',content:description.content});
+    const [parcel,setParcel]=R.useState({weight:'',length:'',width:'',height:'',pickupPoint:locker?(o.pickupPoint||''):'',content:o.number||description.content});
     const request=(action,body)=>apaczkaAction(item,keyProvider(),action,body);
     async function run(effect){
       setBusy(true);setMessage('');
@@ -534,11 +534,11 @@
     }
     const refresh=async()=>setState(await request());
     R.useEffect(()=>{run(refresh);},[]);
-    R.useEffect(()=>{const old=previousDescription.current;previousDescription.current=description.content;setQuote(null);setParcel(previous=>({...previous,pickupPoint:o.pickupPoint||'',content:previous.content===old?description.content:previous.content}));},[o.updatedAt,o.pickupPoint,description.content]);
+    R.useEffect(()=>{setQuote(null);setParcel(previous=>({...previous,pickupPoint:locker?(o.pickupPoint||''):'',content:o.number||previous.content}));},[o.updatedAt,o.pickupPoint,o.number,locker]);
     R.useEffect(()=>{if(state?.link&&shouldStartProcessing(status)&&onCreated)onCreated(item.allegroOrderId);},[state?.link?.apaczkaOrderId,status]);
     const data=()=>({...parcel,...Object.fromEntries(['weight','length','width','height'].map(field=>[field,Number(parcel[field])]))});
     const create=()=>run(async()=>{
-      try{const result=await request('create',{parcel:data(),quote,confirmed:true});if(result.link&&onCreated)onCreated(item.allegroOrderId);setMessage('Etykieta utworzona.');}
+      try{const result=await request('create',{parcel:data(),quote,confirmed:true});if(result.link&&onCreated)onCreated(item.allegroOrderId);setMessage('Etykieta utworzona.');if(result.link&&onForward){const file=await readLabel(item,{},keyProvider());onForward([file],packingNote([item]),labelFileRefs([item]),[item]);}}
       catch(error){if(error.refreshOrder&&onRefresh)await onRefresh();throw error;}
       finally{setQuote(null);await refresh().catch(()=>{});}
     });
@@ -585,20 +585,22 @@
           h('strong',null,'Utwórz etykietę'),
           missing.length>0&&h('div',{role:'status',style:{color:'#ffe0a3'}},...missing.map(text=>h('p',{key:text},text))),
           missing.length>0&&h('button',{type:'button',style:ui,disabled:busy,onClick:()=>run(async()=>{if(onRefresh)await onRefresh();await refresh();})},'Odśwież dane zamówienia'),
-          h('p',null,'InPost Paczkomat · '+(o.pickupPoint||'punkt nie został wybrany')+' · dostarcz do punktu'),
+          h('p',null,locker?'InPost Paczkomat · '+(o.pickupPoint||'punkt nie został wybrany')+' · nadanie własne':(o.shippingMethod||'Brak metody dostawy')+' · pod adres · nadanie własne'),
+          h('p',null,[o.shipping?.name,o.shipping?.address1,o.shipping?.address2,o.shipping?.postcode,o.shipping?.city].filter(Boolean).join(', ')),
           h('div',{style:{display:'flex',gap:12,flexWrap:'wrap',marginBottom:10}},
-            h('label',null,'Gabaryt ',h('select',{'aria-label':'Gabaryt Paczkomatu',style:ui,defaultValue:'',onChange:e=>{const height={A:8,B:19,C:41}[e.target.value];setCustomSize(e.target.value==='custom');setQuote(null);if(height)setParcel(p=>({...p,length:'64',width:'38',height:String(height)}));}},h('option',{value:''},'Wybierz A, B lub C'),...['A','B','C'].map((value,index)=>h('option',{key:value,value},value+' — do '+[8,19,41][index]+' × 38 × 64 cm')),h('option',{value:'custom'},'Własne wymiary'))),
+            locker&&h('label',null,'Gabaryt ',h('select',{'aria-label':'Gabaryt Paczkomatu',style:ui,defaultValue:'',onChange:e=>{const height={A:8,B:19,C:41}[e.target.value];setCustomSize(e.target.value==='custom');setQuote(null);if(height)setParcel(p=>({...p,length:'64',width:'38',height:String(height)}));}},h('option',{value:''},'Wybierz A, B lub C'),...['A','B','C'].map((value,index)=>h('option',{key:value,value},value+' — do '+[8,19,41][index]+' × 38 × 64 cm')),h('option',{value:'custom'},'Własne wymiary'))),
             input('weight','Waga (kg)','number',{required:true,min:0.01,max:25,step:0.01})),
-          h('details',{open:customSize||undefined},h('summary',null,'Wymiary i zawartość — opcjonalnie'),h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',marginTop:8}},
+          h('details',{open:!locker||customSize||undefined},h('summary',null,locker?'Wymiary i opis etykiety':'Wymiary paczki i opis etykiety'),h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',marginTop:8}},
             input('length','Długość (cm)','number',{required:true,min:1,max:64}),
             input('width','Szerokość (cm)','number',{required:true,min:1,max:64}),
             input('height','Wysokość (cm)','number',{required:true,min:1,max:64}),
-            input('content','Zawartość na etykiecie','text',{required:true,maxLength:35}))),
+            input('content','Opis na etykiecie','text',{required:true,maxLength:35}))),
           h('p',{style:{fontSize:12}},'Zawartość: '+description.full),
           description.truncated&&h('p',{role:'status',style:{color:'#ffe0a3'}},'Limit etykiety to 35 znaków. Pełna lista pozostaje w MSH i wiadomości do pakowania.'),
           description.needsReview&&h('p',{role:'status',style:{color:'#ffe0a3'}},'Sprawdź opis: produkt bez jednoznacznego skrótu zachowuje pełną nazwę.'),
-          h('p',{style:{fontSize:12}},quoteBusy?'Sprawdzam cenę i aktualny stan zamówienia…':!parcelReady(parcel)?'Wybierz gabaryt i wpisz wagę paczki — cena pojawi się automatycznie.':'Stan zamówienia sprawdzany automatycznie przed nadaniem.'),
-          h('button',{type:'submit',style:{...ui,marginTop:8},disabled:busy||quoteBusy||!quote||missing.length>0},busy?'Tworzę etykietę…':quote?'Utwórz etykietę · '+(quote.amount/100).toFixed(2).replace('.',',')+' zł brutto':'Utwórz etykietę'),
+          h('p',{style:{fontSize:12}},quoteBusy?'Sprawdzam cenę i aktualny stan zamówienia…':!parcelReady(parcel)?(locker?'Wybierz gabaryt i wpisz wagę paczki — cena pojawi się automatycznie.':'Wpisz wymiary i wagę paczki — cena pojawi się automatycznie.'):'Stan zamówienia sprawdzany automatycznie przed nadaniem.'),
+          quote&&h('p',null,'Cena: '+(quote.amount/100).toFixed(2).replace('.',',')+' zł brutto · '+quote.service),
+          h('button',{type:'submit',style:{...ui,marginTop:8},disabled:busy||quoteBusy||!quote||missing.length>0},busy?'Tworzę etykietę…':quote?'Utwórz i przekaż · '+(quote.amount/100).toFixed(2).replace('.',',')+' zł brutto':'Utwórz i przekaż'),
           message&&!quote&&!quoteBusy&&parcelReady(parcel)&&!missing.length&&h('button',{type:'button',style:ui,onClick:()=>setRetry(n=>n+1)},'Ponów wycenę'))),
       message&&h('p',{role:'status',style:{color:'#ffe0a3'}},message));
   }
@@ -636,7 +638,7 @@
       h('p',{style:{color:'#bdd1d8',fontSize:13}},item.offerNames),
       opened&&h('div',null,h(ApaczkaControls,{key:identity(item),item,keyProvider,onForward,onRefresh:queue.refresh,onCreated,status}),
         h('a',{href:'https://admin.shopify.com/store/'+cfg.admin+'/orders/'+encodeURIComponent(o.id),target:'_blank',rel:'noopener noreferrer',style:{color:'#9de3ed'}},'Sprawdź bieżące zamówienie w Shopify ↗'),
-        h('iframe',{id:'shopify-store-frame',src:'./shopify-zamowienia.html?v=20261127-queue&store='+item._store+'&order='+encodeURIComponent(o.id)+'&work=1',title:'Obsługa '+sourceName(item)+' '+o.number,style:{width:'100%',height:'76vh',border:0,borderRadius:8,marginTop:10}})));
+        item._store!=='albama'&&h('iframe',{id:'shopify-store-frame',src:'./shopify-zamowienia.html?v=20261127-queue&store='+item._store+'&order='+encodeURIComponent(o.id)+'&work=1',title:'Obsługa '+sourceName(item)+' '+o.number,style:{width:'100%',height:'76vh',border:0,borderRadius:8,marginTop:10}})));
   }
   root.MosquitoUnified={STORES,sourceName,identity,normalize,matchesSource,pageRows,readInbox,readLabel,collectLabels,packingNote,useQueue,SourceBadge,LabelCheckbox,Toolbar,ShopRow,Pager,cosmeticCode,cosmeticLabel,apaczkaMissing,shouldStartProcessing,parcelReady,labelFileName,labelFileRefs,processingOrderIds};
 })(typeof window!=='undefined'?window:globalThis);
