@@ -628,7 +628,7 @@
     R.useEffect(()=>{const previous=root.document?.activeElement;ref.current?.focus();return()=>previous?.focus?.();},[]);
     const close=()=>{if(!busy)onClose();};
     const panel=h('div',{style:{position:'fixed',inset:0,background:'rgba(0,0,0,.75)',zIndex:1990,display:'flex',alignItems:'center',justifyContent:'center',padding:12},onClick:e=>{if(e.target===e.currentTarget)close();}},
-      h('div',{role:'dialog','aria-modal':true,'aria-label':'Generuj etykietę — '+sourceName(item)+' '+item._shopifyOrder.number,tabIndex:-1,ref,onKeyDown:e=>{if(e.key==='Escape'){e.stopPropagation();close();}},style:{background:'#0c1a0c',border:'1px solid #3a7a3a',borderRadius:12,padding:24,width:520,maxWidth:'95vw',maxHeight:'90vh',overflowY:'auto',boxSizing:'border-box',color:'#afdf7f'}},
+      h('div',{role:'dialog','aria-modal':true,'aria-label':'Generuj etykietę — '+sourceName(item)+' '+item._shopifyOrder.number,tabIndex:-1,ref,onKeyDown:e=>{if(e.key==='Escape'){e.stopPropagation();close();}},style:{background:'#0c1a0c',border:'1px solid #3a7a3a',borderRadius:12,padding:24,width:'min(520px,100%)',fontFamily:'ui-monospace, SFMono-Regular, Consolas, monospace',fontSize:14,lineHeight:1.35,maxWidth:'95vw',maxHeight:'90vh',overflowY:'auto',boxSizing:'border-box',color:'#afdf7f'}},
         h('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:16}},
           h('strong',null,'📦 Generuj etykietę'),h('button',{'aria-label':'Zamknij okno etykiety',disabled:busy,onClick:close,style:shippingUi},'✕')),
         h('p',{style:{fontSize:12,color:'#7a9a7a'}},sourceName(item)+' · '+item._shopifyOrder.number),
