@@ -520,8 +520,8 @@
   }
   const shouldStartProcessing=status=>!status||status==='Nowe';
   function parcelReady(parcel){return ['length','width','height'].every(n=>Number.isInteger(Number(parcel[n]))&&Number(parcel[n])>0&&Number(parcel[n])<=64)&&Number(parcel.weight)>0&&Number(parcel.weight)<=25&&!!String(parcel.content||'').trim()&&String(parcel.content).length<=35;}
-  function ApaczkaControls({item,keyProvider,onForward,onRefresh,onCreated,status}){
-    const R=root.React,h=R.createElement,o=item._shopifyOrder;
+  function ApaczkaControls({item,keyProvider,onForward,onRefresh,onCreated,status,onBusy}){
+    const R=root.React,h=R.createElement,o=item._shopifyOrder,ui=shippingUi;
     const [state,setState]=R.useState(null),[busy,setBusy]=R.useState(false),[message,setMessage]=R.useState('');
     const [existingId,setExistingId]=R.useState(''),[verified,setVerified]=R.useState(false),[quote,setQuote]=R.useState(null),[quoteBusy,setQuoteBusy]=R.useState(false),[customSize,setCustomSize]=R.useState(false),[retry,setRetry]=R.useState(0);
     const description=cosmeticLabel(o),locker=/^Paczkomat InPost(?:\s|$)/iu.test(o.shippingMethod||'');
@@ -533,6 +533,7 @@
       try{await effect();}catch(error){setMessage(error.message);}finally{setBusy(false);}
     }
     const refresh=async()=>setState(await request());
+    R.useEffect(()=>{if(onBusy)onBusy(busy);},[busy,onBusy]);
     R.useEffect(()=>{run(refresh);},[]);
     R.useEffect(()=>{setQuote(null);setParcel(previous=>({...previous,pickupPoint:locker?(o.pickupPoint||''):'',content:o.number||previous.content}));},[o.updatedAt,o.pickupPoint,o.number,locker]);
     R.useEffect(()=>{if(state?.link&&shouldStartProcessing(status)&&onCreated)onCreated(item.allegroOrderId);},[state?.link?.apaczkaOrderId,status]);
@@ -551,7 +552,7 @@
       if(forward)onForward([file],packingNote([item]),labelFileRefs([item]),[item]);else download(file);
     });
     function input(name,label,type,attrs={}){
-      return h('label',{key:name,style:{display:'grid',gap:4}},label,h('input',{style:ui,type,value:parcel[name],...attrs,onChange:e=>{setQuote(null);setParcel(previous=>({...previous,[name]:e.target.value}));}}));
+      return h('label',{key:name,style:{display:'grid',gap:4,minWidth:0}},label,h('input',{style:{...ui,width:'100%',boxSizing:'border-box',minWidth:0},type,value:parcel[name],...attrs,onChange:e=>{setQuote(null);setParcel(previous=>({...previous,[name]:e.target.value}));}}));
     }
     const missing=state?apaczkaMissing(o,state,item._store):[];
     const parcelKey=JSON.stringify(data()),missingKey=missing.join('|');
@@ -566,43 +567,50 @@
       },650);
       return()=>{active=false;clearTimeout(timer);};
     },[parcelKey,missingKey,!!state,state?.link?.apaczkaOrderId,state?.pending,o.updatedAt,retry]);
-    return h('section',{'aria-label':'Apaczka',style:{margin:'12px 0',padding:12,border:'1px solid #31566a',borderRadius:8}},
-      h('strong',null,'Apaczka'),
-      h('a',{href:'https://konto.apaczka.pl/',target:'_blank',rel:'noopener noreferrer',style:{...ui,display:'inline-block',marginLeft:8,textDecoration:'none'}},'Doładuj konto w Apaczce ↗'),
+    return h('section',{'aria-label':'Apaczka',style:{color:'#afdf7f'}},
+      h('strong',{style:{display:'block',color:'#a0cfdf',marginBottom:8}},o.shipping?.name||item.klientImie),
+      h('input',{'aria-label':'Adres odbiorcy',readOnly:true,value:[o.shipping?.address1,o.shipping?.address2].filter(Boolean).join(', '),style:{...ui,width:'100%',boxSizing:'border-box',marginBottom:6}}),
+      h('div',{style:{display:'grid',gridTemplateColumns:'100px minmax(0,1fr)',gap:8,marginBottom:16}},
+        h('input',{'aria-label':'Kod pocztowy',readOnly:true,value:o.shipping?.postcode||'',style:{...ui,width:'100%',boxSizing:'border-box'}}),
+        h('input',{'aria-label':'Miejscowość',readOnly:true,value:o.shipping?.city||'',style:{...ui,width:'100%',boxSizing:'border-box'}})),
+      h('label',{style:{display:'grid',gap:6,marginBottom:12}},'Usługa dostawy:',h('select',{'aria-label':'Usługa dostawy',value:o.shippingMethod||'',disabled:true,style:{...ui,width:'100%',opacity:1}},h('option',{value:o.shippingMethod||''},o.shippingMethod||'Brak metody dostawy'))),
+      locker&&h('p',null,'Paczkomat: '+(o.pickupPoint||'nie został wybrany')),
       !state&&h('button',{style:{...ui,marginLeft:8},disabled:busy,onClick:()=>run(refresh)},busy?'Sprawdzam etykietę…':'Spróbuj ponownie'),
       state&&!state.configured&&h('p',null,'Brak konfiguracji Apaczki dla tego sklepu.'),
       state?.pending&&h('p',null,'Sprawdź, czy zlecenie powstało w Apaczce. Ponowne nadanie jest wstrzymane.'),
       state?.link&&h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center',marginTop:8}},
-        h('span',null,'Zlecenie '+state.link.apaczkaOrderId),
-        h('button',{style:ui,disabled:busy,onClick:()=>label(false)},'Pobierz etykietę PDF'),
-        h('button',{style:ui,disabled:busy,onClick:()=>label(true)},'Przekaż do pakowania…')),
-      state?.configured&&!state.link&&!state.pending&&!o.cancelled&&h('div',{style:{marginTop:8}},
-        h('details',null,h('summary',null,'Powiąż etykietę z Alsendo'),
+        h('strong',{style:{width:'100%',padding:'12px 0'}},'✅ Etykieta utworzona'),
+        h('button',{style:{...ui,flex:1},disabled:busy,onClick:()=>label(false)},'🖨 Pobierz / drukuj etykietę'),
+        h('button',{style:{...ui,flex:1,background:'#191735',borderColor:'#443a77'},disabled:busy,onClick:()=>label(true)},'✉ Wyślij mail')),
+      state?.configured&&!state.link&&!state.pending&&!o.cancelled&&h('div',{style:{marginTop:8,display:'flex',flexDirection:'column'}},
+        h('details',{style:{marginTop:16,order:2}},h('summary',null,'Mam już etykietę z Apaczki'),
           h('label',null,'Numer zlecenia Apaczki ',h('input',{style:ui,inputMode:'numeric',value:existingId,onChange:e=>setExistingId(e.target.value.trim())})),
           h('label',{style:{display:'block',margin:'8px 0'}},h('input',{type:'checkbox',checked:verified,onChange:e=>setVerified(e.target.checked)}),' Sprawdziłem odbiorcę i zamówienie na etykiecie'),
           h('button',{style:ui,disabled:busy||!verified||!/^[1-9]\d{0,15}$/.test(existingId),onClick:linkExisting},'Zapisz powiązanie')),
         item._store==='albama'&&h('form',{'aria-label':'Utwórz etykietę',style:{marginTop:12},onSubmit:e=>{e.preventDefault();if(quote&&!missing.length&&!quoteBusy)create();}},
-          h('strong',null,'Utwórz etykietę'),
           missing.length>0&&h('div',{role:'status',style:{color:'#ffe0a3'}},...missing.map(text=>h('p',{key:text},text))),
           missing.length>0&&h('button',{type:'button',style:ui,disabled:busy,onClick:()=>run(async()=>{if(onRefresh)await onRefresh();await refresh();})},'Odśwież dane zamówienia'),
-          h('p',null,locker?'InPost Paczkomat · '+(o.pickupPoint||'punkt nie został wybrany')+' · nadanie własne':(o.shippingMethod||'Brak metody dostawy')+' · pod adres · nadanie własne'),
-          h('p',null,[o.shipping?.name,o.shipping?.address1,o.shipping?.address2,o.shipping?.postcode,o.shipping?.city].filter(Boolean).join(', ')),
-          h('div',{style:{display:'flex',gap:12,flexWrap:'wrap',marginBottom:10}},
+          input('content','Opis na etykiecie','text',{required:true,maxLength:35}),
+          h('div',{style:{display:'flex',gap:12,flexWrap:'wrap',margin:'12px 0'}},
             locker&&h('label',null,'Gabaryt ',h('select',{'aria-label':'Gabaryt Paczkomatu',style:ui,defaultValue:'',onChange:e=>{const height={A:8,B:19,C:41}[e.target.value];setCustomSize(e.target.value==='custom');setQuote(null);if(height)setParcel(p=>({...p,length:'64',width:'38',height:String(height)}));}},h('option',{value:''},'Wybierz A, B lub C'),...['A','B','C'].map((value,index)=>h('option',{key:value,value},value+' — do '+[8,19,41][index]+' × 38 × 64 cm')),h('option',{value:'custom'},'Własne wymiary'))),
-            input('weight','Waga (kg)','number',{required:true,min:0.01,max:25,step:0.01})),
-          h('details',{open:!locker||customSize||undefined},h('summary',null,locker?'Wymiary i opis etykiety':'Wymiary paczki i opis etykiety'),h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',marginTop:8}},
+            !locker&&h('span',{style:{...ui,cursor:'default'}},'Własny karton')),
+          h('div',{style:{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:12,margin:'12px 0'}},
             input('length','Długość (cm)','number',{required:true,min:1,max:64}),
             input('width','Szerokość (cm)','number',{required:true,min:1,max:64}),
             input('height','Wysokość (cm)','number',{required:true,min:1,max:64}),
-            input('content','Opis na etykiecie','text',{required:true,maxLength:35}))),
-          h('p',{style:{fontSize:12}},'Zawartość: '+description.full),
+            input('weight','Waga (kg)','number',{required:true,min:0.01,max:25,step:0.01})),
+          h('details',{style:{fontSize:12,margin:'12px 0'}},h('summary',null,'Zawartość paczki'),h('p',null,description.full)),
           description.truncated&&h('p',{role:'status',style:{color:'#ffe0a3'}},'Limit etykiety to 35 znaków. Pełna lista pozostaje w MSH i wiadomości do pakowania.'),
           description.needsReview&&h('p',{role:'status',style:{color:'#ffe0a3'}},'Sprawdź opis: produkt bez jednoznacznego skrótu zachowuje pełną nazwę.'),
           h('p',{style:{fontSize:12}},quoteBusy?'Sprawdzam cenę i aktualny stan zamówienia…':!parcelReady(parcel)?(locker?'Wybierz gabaryt i wpisz wagę paczki — cena pojawi się automatycznie.':'Wpisz wymiary i wagę paczki — cena pojawi się automatycznie.'):'Stan zamówienia sprawdzany automatycznie przed nadaniem.'),
           quote&&h('p',null,'Cena: '+(quote.amount/100).toFixed(2).replace('.',',')+' zł brutto · '+quote.service),
-          h('button',{type:'submit',style:{...ui,marginTop:8},disabled:busy||quoteBusy||!quote||missing.length>0},busy?'Tworzę etykietę…':quote?'Utwórz i przekaż · '+(quote.amount/100).toFixed(2).replace('.',',')+' zł brutto':'Utwórz i przekaż'),
+          h('button',{type:'submit',style:{...ui,marginTop:8,width:'100%',fontWeight:700,padding:12,background:'#102f10'},disabled:busy||quoteBusy||!quote||missing.length>0},busy?'Tworzę etykietę…':quote?'Utwórz i przekaż · '+(quote.amount/100).toFixed(2).replace('.',',')+' zł brutto':'Utwórz i przekaż'),
           message&&!quote&&!quoteBusy&&parcelReady(parcel)&&!missing.length&&h('button',{type:'button',style:ui,onClick:()=>setRetry(n=>n+1)},'Ponów wycenę'))),
-      message&&h('p',{role:'status',style:{color:'#ffe0a3'}},message));
+      message&&h('p',{role:'status',style:{color:'#ffe0a3'}},message),
+      h('details',{style:{marginTop:16,fontSize:12}},h('summary',null,'Konto wysyłkowe i szczegóły'),
+        h('a',{href:'https://konto.apaczka.pl/',target:'_blank',rel:'noopener noreferrer',style:{color:'#a0cfdf'}},'Doładuj konto w Apaczce ↗'),
+        state?.link&&h('p',null,'Zlecenie '+state.link.apaczkaOrderId),
+        h('p',null,'Dane odbiorcy i usługa z Shopify. Nadanie własne, bez zamawiania podjazdu.')));
   }
   async function collectLabels(selected,all,shipments,key,fetcher=fetch){
     if(!selected.length||selected.length>20)throw Error('Zaznacz od 1 do 20 zamówień.');
@@ -614,6 +622,20 @@
   }
   function download(file){const bytes=Uint8Array.from(atob(file.content),c=>c.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),a=document.createElement('a');a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
   const ui={background:'#102336',color:'#deedf5',border:'1px solid #31506a',borderRadius:7,padding:'7px 10px',cursor:'pointer'};
+  const shippingUi={background:'#0a1a0a',color:'#a0cfdf',border:'1px solid #2a4a2a',borderRadius:5,padding:'8px 10px',font:'inherit',cursor:'pointer'};
+  function ShopLabelDialog({item,keyProvider,onForward,onRefresh,onCreated,status,onClose}){
+    const R=root.React,h=R.createElement,[busy,setBusy]=R.useState(false),ref=R.useRef(null);
+    R.useEffect(()=>{const previous=root.document?.activeElement;ref.current?.focus();return()=>previous?.focus?.();},[]);
+    const close=()=>{if(!busy)onClose();};
+    const panel=h('div',{style:{position:'fixed',inset:0,background:'rgba(0,0,0,.75)',zIndex:1990,display:'flex',alignItems:'center',justifyContent:'center',padding:12},onClick:e=>{if(e.target===e.currentTarget)close();}},
+      h('div',{role:'dialog','aria-modal':true,'aria-label':'Generuj etykietę — '+sourceName(item)+' '+item._shopifyOrder.number,tabIndex:-1,ref,onKeyDown:e=>{if(e.key==='Escape'){e.stopPropagation();close();}},style:{background:'#0c1a0c',border:'1px solid #3a7a3a',borderRadius:12,padding:24,width:520,maxWidth:'95vw',maxHeight:'90vh',overflowY:'auto',boxSizing:'border-box',color:'#afdf7f'}},
+        h('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:16}},
+          h('strong',null,'📦 Generuj etykietę'),h('button',{'aria-label':'Zamknij okno etykiety',disabled:busy,onClick:close,style:shippingUi},'✕')),
+        h('p',{style:{fontSize:12,color:'#7a9a7a'}},sourceName(item)+' · '+item._shopifyOrder.number),
+        h(ApaczkaControls,{item,keyProvider,onForward,onRefresh,onCreated,status,onBusy:setBusy}),
+        h('button',{disabled:busy,onClick:close,style:{...shippingUi,marginTop:16,width:'100%'}},'Zamknij')));
+    return root.ReactDOM?.createPortal&&root.document?.body?root.ReactDOM.createPortal(panel,root.document.body):panel;
+  }
   function Pager({total,shown,pageKey,queue}){const h=root.React.createElement;return total>50&&h('div',{'aria-label':'Wyświetlanie zamówień',style:{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',padding:'12px 0'}},h('span',null,'Wyświetlono '+shown+' z '+total+' zamówień. Wyszukiwanie obejmuje całą listę.'),shown<total&&h('button',{style:ui,onClick:()=>queue.more(pageKey)},'Pokaż kolejne '+Math.min(50,total-shown)),shown>50&&h('button',{style:ui,onClick:()=>queue.less(pageKey)},'Pokaż pierwsze 50'));}
   function SourceBadge({item}){return root.React.createElement('span',{style:{...ui,cursor:'default',fontWeight:700,fontSize:12,whiteSpace:'nowrap',background:item._isShopify?'#123b36':'#2b2549'},title:item._isShopify?'Sklep internetowy':'Konto Allegro'},sourceName(item));}
   function LabelCheckbox({item,queue}){return root.React.createElement('input',{type:'checkbox','aria-label':'Zaznacz zamówienie: '+sourceName(item)+' '+(item._shopifyOrder?.number||item.allegroOrderId),title:'Zaznacz do usunięcia, pobrania etykiety lub przekazania',checked:queue.selection.includes(identity(item)),onChange:()=>queue.toggle(identity(item)),style:{width:18,height:18,accentColor:'#b59aff'}});}
@@ -629,14 +651,15 @@
       message&&h('p',{role:'status',style:{whiteSpace:'pre-wrap',color:'#ffe0a3',fontSize:13}},message));
   }
   function ShopRow({item,queue,status,onStatus,keyProvider,onForward,onCreated,trackingResult}){
-    const h=root.React.createElement,o=item._shopifyOrder,cfg=STORES[item._store],opened=queue.opened===identity(item);
+    const h=root.React.createElement,[labelOpen,setLabelOpen]=root.React.useState(false),o=item._shopifyOrder,cfg=STORES[item._store],opened=queue.opened===identity(item);
     return h('article',{style:{border:'1px solid #31566a',borderRadius:9,margin:'8px 0',padding:12,background:'#102530'}},
       h('div',{style:{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}},h(LabelCheckbox,{item,queue}),h(SourceBadge,{item}),h('strong',null,o.number),h('span',null,item.klientImie||'Brak danych odbiorcy'),h('span',null,Number.isFinite(Number(o.amount))?Number(o.amount).toFixed(2)+' '+o.currency:'Brak kwoty'),h('span',null,o.cancelled?'Anulowane':status),h(root.MSHCarrierTracking.Badge,{result:trackingResult}),
         h('button',{style:ui,onClick:()=>queue.setOpened(opened?'':identity(item))},opened?'Zwiń obsługę':'Produkty, realizacja i etykiety'),
-        !opened&&h('button',{style:ui,onClick:()=>queue.setOpened(identity(item))},'Etykieta'),
+        h('button',{style:ui,onClick:()=>setLabelOpen(true)},'Etykieta'),
         !o.cancelled&&h('select',{'aria-label':'Status '+sourceName(item)+' '+o.number,value:status,onChange:e=>onStatus(item.allegroOrderId,e.target.value,true),style:ui},...['Nowe','W realizacji','Wstrzymano','Problem','Wysłano'].map(s=>h('option',{key:s,value:s},s)))),
       h('p',{style:{color:'#bdd1d8',fontSize:13}},item.offerNames),
-      opened&&h('div',null,h(ApaczkaControls,{key:identity(item),item,keyProvider,onForward,onRefresh:queue.refresh,onCreated,status}),
+      labelOpen&&h(ShopLabelDialog,{item,keyProvider,onForward,onRefresh:queue.refresh,onCreated,status,onClose:()=>setLabelOpen(false)}),
+      opened&&h('div',null,
         h('a',{href:'https://admin.shopify.com/store/'+cfg.admin+'/orders/'+encodeURIComponent(o.id),target:'_blank',rel:'noopener noreferrer',style:{color:'#9de3ed'}},'Sprawdź bieżące zamówienie w Shopify ↗'),
         item._store!=='albama'&&h('iframe',{id:'shopify-store-frame',src:'./shopify-zamowienia.html?v=20261127-queue&store='+item._store+'&order='+encodeURIComponent(o.id)+'&work=1',title:'Obsługa '+sourceName(item)+' '+o.number,style:{width:'100%',height:'76vh',border:0,borderRadius:8,marginTop:10}})));
   }
