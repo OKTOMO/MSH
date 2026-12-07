@@ -1,0 +1,41 @@
+.msh-mobile-more,.msh-sync-toggle{display:none}
+@media(max-width:680px){
+ html,body{max-width:100%;margin:0}
+ .msh-main-container{padding:8px!important;min-width:0}
+ .msh-app-header{padding:10px!important;gap:8px!important}
+ .msh-main-nav{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px!important;padding:8px!important}
+ .msh-main-nav>button{margin:0!important;min-width:0!important;padding:9px 3px!important;font-size:12px!important;white-space:normal;overflow-wrap:anywhere;min-height:44px}
+ .msh-main-nav[data-expanded="false"]>button:not([data-mobile-primary="true"]):not(.msh-mobile-more){display:none!important}
+ .msh-mobile-more,.msh-sync-toggle{display:block}
+ .msh-sync-toggle{width:100%;min-height:44px;text-align:left;background:transparent;color:#c5e3ef;border:0;font:inherit}
+ .msh-sync-panel{padding:6px 10px!important}
+ .msh-sync-panel[data-expanded="false"]> :not(.msh-sync-toggle):not(.msh-batch-active){display:none!important}
+ .msh-sync-panel[data-expanded="true"]>*{max-width:100%;overflow-wrap:anywhere}
+ .msh-orders input:not([type=checkbox]),.msh-orders select,.msh-orders textarea,[role=dialog] input,[role=dialog] select{font-size:16px!important;box-sizing:border-box;max-width:100%}
+ .msh-orders button,.msh-orders summary,[role=dialog] button{min-height:44px;touch-action:manipulation}
+ .msh-orders input[type=checkbox]{width:24px!important;height:24px!important;vertical-align:middle;flex-shrink:0}
+ .msh-order-filters{display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important}
+ .msh-order-filters>select,.msh-order-filters>input[type=search],.msh-order-filters>input[type=text],.msh-fetch-orders{grid-column:1/-1;width:100%!important;min-width:0!important}
+ .msh-order-filters>label{min-width:0;max-width:100%;display:flex;flex-wrap:wrap;gap:4px}
+ .msh-order-tabs{flex-wrap:nowrap!important;overflow-x:auto;max-width:100%;padding-bottom:7px;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+ .msh-order-tabs>button{flex-shrink:0;white-space:nowrap;min-height:44px}
+ .msh-order-card{margin:10px 0!important;padding:10px!important;border-radius:10px;overflow-wrap:anywhere;min-width:0}
+ .msh-order-card-header{gap:7px!important;min-width:0}
+ .msh-order-card-header>div{min-width:0}
+ .msh-order-actions{gap:7px!important;flex-wrap:wrap!important}
+ .msh-order-actions>button{min-width:44px;min-height:44px;padding:8px!important}
+ .msh-order-card details{margin-left:0!important;margin-right:0!important;min-width:0}
+ .msh-order-card details>div{max-width:100%}
+ .msh-order-card details input,.msh-order-card details select{width:100%;min-width:0!important}
+ .msh-order-card details label{max-width:100%;overflow-wrap:anywhere}
+ .msh-invoice-table,.msh-invoice-table tbody,.msh-invoice-table tr{display:block;width:100%!important;min-width:0!important}
+ .msh-invoice-table thead{display:none}
+ .msh-invoice-table tr{padding:10px;margin-bottom:10px;border:1px solid #34533f;border-radius:9px;box-sizing:border-box}
+ .msh-invoice-table td{display:block;padding:5px!important;white-space:normal!important;overflow-wrap:anywhere}
+ .msh-invoice-table td:before{display:inline-block;color:#91ac9c;margin-right:8px;font-size:12px}
+ .msh-invoice-table td:nth-child(1):before{content:'Numer'}
+ .msh-invoice-table td:nth-child(2):before{content:'Data'}
+ .msh-invoice-table td:nth-child(3):before{content:'Nabywca'}
+ .msh-invoice-table td:nth-child(5):before{content:'Kwota'}
+ [role=dialog]{max-width:calc(100vw - 16px)!important;box-sizing:border-box;padding-bottom:max(12px,env(safe-area-inset-bottom))!important}
+}

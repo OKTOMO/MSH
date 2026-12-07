@@ -278,6 +278,8 @@
  const api=root.MosquitoShopify,fold=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
  const money=n=>Number(n).toLocaleString('pl-PL',{minimumFractionDigits:2,maximumFractionDigits:2})+' zł';
  function meshCut(width,height,rules){
+  // User-confirmed 7 Dec 2026: 10% of the frame area, not padding per edge.
+  if(rules.meshAreaWaste===0.1)return {areaM2:Number(width)*Number(height)/10000*1.1,areaWaste:0.1};
   const specific=(rules.meshOverrides||[]).find(o=>o.widthCm===Number(width)&&o.heightCm===Number(height)||o.widthCm===Number(height)&&o.heightCm===Number(width));
   if(specific)return {rollCm:specific.rollCm,cutCm:specific.cutCm,areaM2:specific.rollCm*specific.cutCm/10000};
   if(!rules.meshRuleConfirmed)return null;
@@ -286,7 +288,7 @@
   return candidates.sort((x,y)=>x.areaM2-y.areaM2||x.rollCm-y.rollCm)[0]||null;
  }
  function mosquitoMaterialCost(catalog,order,options={}){
-  const missing=[],warnings=[],lines=[],frames=[],rules=catalog.rules,firm=options.firm||order.firma;
+  const missing=[],warnings=[],lines=[],frames=[],rules={...catalog.rules,profileWaste:0.06,doorProfileWaste:0.06,meshAreaWaste:0.1,meshRuleConfirmed:true},firm=options.firm||order.firma;
   const normalizedFirm=firm==='A'?'AR':firm;
   if(!catalog.firms[normalizedFirm])return {complete:false,missing:['Wybierz cennik ARLIS albo FAVOUR.'],warnings,lines,knownSubtotal:0};
   function rate(group,key){
@@ -302,7 +304,7 @@
    if(!(w>rules.cutDeductionCm&&h>rules.cutDeductionCm&&Number.isInteger(qty)&&qty>0&&qty<=1000)){missing.push('Nieprawidłowe lub brakujące wymiary / liczba ramek.');continue;}
    const a=w-rules.cutDeductionCm,b=h-rules.cutDeductionCm,perimeter=(w+h)*2/100;
    add('Profil '+(p.kolorRamki||'—')+' · 2×'+a.toFixed(1)+' + 2×'+b.toFixed(1)+' cm, zapas '+rules.profileWaste*100+'%',2*(a+b)/100*(1+rules.profileWaste)*qty,'mb',rate('profile',p.kolorRamki||''));
-   const mesh=meshCut(w,h,rules);if(mesh)add('Siatka '+(p.kolorSiatki||'—')+' · '+mesh.cutCm+'×'+mesh.rollCm+' cm',mesh.areaM2*qty,'m²',rate('parts','mesh'));else missing.push(rules.meshRuleConfirmed?'Siatka: żaden dostępny rulon nie mieści wymiaru z zapasem.':'Potwierdź zasadę zapasu siatki.');
+   const mesh=meshCut(w,h,rules);if(mesh)add('Siatka '+(p.kolorSiatki||'—')+' · powierzchnia ramki +10%',mesh.areaM2*qty,'m²',rate('parts','mesh'));else missing.push('Brak wymiarów siatki.');
    add('Uszczelka · obwód + '+rules.gasketWaste*100+'%',perimeter*(1+rules.gasketWaste)*qty,'mb',rate('parts','gasket'));
    add('Narożniki',rules.cornersPerFrame*qty,'szt.',rate('parts','corner'));add('Uchwyt PCV',rules.pvcHandlesPerFrame*qty,'szt.',rate('parts','pvcHandle'));
    const clip=Number(p.sourceSkokBlaszki??p.blaszRozmiar);if(!Number.isFinite(clip))warnings.push('Sprawdź skok uchwytów obrotowych; użyto stawki typowej.');else if(![0,5,7,9,15,18,20].includes(clip))warnings.push('Brak osobnej ceny uchwytu '+clip+' mm na fakturze; użyto stawki typowej.');
@@ -329,32 +331,42 @@
   const example=data?.catalog&&mosquitoMaterialCost(data.catalog,{firma:'AR',pozycje:[{szerokosc:60,wysokosc:130,ilosc:1,kolorRamki:'Biały',kolorSiatki:'Czarna',blaszRozmiar:9}]});
   return h('section',{style:{padding:16,border:'1px solid #345c45',borderRadius:10,margin:'18px auto',maxWidth:1000}},h('h3',null,'Koszty materiałów moskitier'),h('p',null,message),data?.catalog&&h('p',null,'Faktury: '+data.catalog.sourceInvoices.join(', ')+' · ceny netto z '+data.catalog.effectiveDate),example&&h('div',null,h('strong',null,'Przykład ARLIS: biała ramka 60×130 cm, 1 szt., typowe uchwyty, karton 130 cm'),...example.lines.map((l,i)=>h('div',{key:i,style:{display:'flex',justifyContent:'space-between',gap:15,padding:3}},h('span',null,l.label+' · '+Number(l.quantity.toFixed(4))+' '+l.unit),h('span',null,money(l.net)))),h('p',null,example.complete?'Z kompletacją: '+money(example.totalNet)+' netto':'Do potwierdzenia: '+example.missing.join(' '))),h('label',null,'Wczytaj prywatny cennik moskitier ',h('input',{type:'file',accept:'application/json,.json',onChange:upload})),h('p',{style:{fontSize:12}},'Ceny zakupu są chronione kluczem aplikacji. Wczytanie cennika nie zmienia cen sprzedaży ani zleceń produkcyjnych.'));
  }
+ const feeCache=new Map();
+ async function loadOrderFees(key,account,id,force=false){
+  const cacheKey=key+'|'+account+'|'+id,old=feeCache.get(cacheKey);
+  if(!force&&old&&Date.now()-old.at<300000)return old.promise;
+  const promise=fetch(base+'/integrations/allegro/order-fees?account='+encodeURIComponent(account)+'&id='+encodeURIComponent(id),{headers:{'x-api-key':key},cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Nie udało się pobrać prowizji.');return d;});
+  feeCache.set(cacheKey,{at:Date.now(),promise});promise.catch(()=>feeCache.delete(cacheKey));return promise;
+ }
+ function materialContribution(cost,saleNet,fee,mixed){return !mixed&&cost?.complete&&Number.isFinite(saleNet)&&fee?.confirmed===true&&Number.isFinite(fee.net)&&fee.currency==='PLN'?saleNet-cost.knownSubtotal-fee.net:null;}
  function MosquitoOrderCost(p){
   const R=root.React,h=R.createElement,storageKey='mosquito_order_cost_'+p.orderKey;
   const [catalog,setCatalog]=R.useState(null),[error,setError]=R.useState(''),[extra,setExtra]=R.useState(()=>{try{return JSON.parse(localStorage.getItem(storageKey)||'{}')}catch{return {}}});
+  const [opened,setOpened]=R.useState(false),[fee,setFee]=R.useState(null),[feeError,setFeeError]=R.useState(''),[feeBusy,setFeeBusy]=R.useState(false);
   R.useEffect(()=>{let active=true;loadMosquitoCatalog(p.apiKey).then(d=>{if(active)setCatalog(d.catalog);}).catch(e=>{if(active)setError(e.message)});return()=>{active=false};},[p.apiKey]);
+  R.useEffect(()=>{setFee(null);setFeeError('');},[p.account,p.orderId,p.apiKey]);
+  R.useEffect(()=>{if(!opened||!p.account||!p.orderId)return;let active=true;setFeeBusy(true);loadOrderFees(p.apiKey,p.account,p.orderId).then(d=>{if(active)setFee(d)}).catch(e=>{if(active)setFeeError(e.message)}).finally(()=>{if(active)setFeeBusy(false)});return()=>{active=false};},[opened,p.apiKey,p.account,p.orderId]);
+  async function refreshFee(){setFeeBusy(true);setFee(null);setFeeError('');try{setFee(await loadOrderFees(p.apiKey,p.account,p.orderId,true))}catch(e){setFeeError(e.message)}finally{setFeeBusy(false)}}
   function update(name,value){const next={...extra,[name]:value};setExtra(next);localStorage.setItem(storageKey,JSON.stringify(next));}
   const firm=extra.firm||(p.order?.firma==='A'?'AR':p.order?.firma),cost=catalog&&mosquitoMaterialCost(catalog,p.order||{}, {firm,allowSharedRates:extra.shared===true});
   const saleGross=p.saleGross===null||p.saleGross===undefined||p.saleGross===''?null:Number(p.saleGross),vat=catalog?.rules.salesVat??23,saleNet=saleGross===null||!Number.isFinite(saleGross)||p.currency&&p.currency!=='PLN'?null:saleGross/(1+vat/100);
-  const number=v=>v===undefined||v===null||String(v).trim()===''?null:Number(String(v).replace(',','.'));
-  const sourceDelivery=p.deliveryGross===null||p.deliveryGross===undefined?null:Number(p.deliveryGross)/(1+vat/100),deliveryNet=number(extra.delivery)??sourceDelivery;
-  const fee=number(extra.fee),shipping=number(extra.shipping),full=cost?.complete&&cost.totalNet!==null&&saleNet!==null&&Number.isFinite(deliveryNet)&&fee!==null&&shipping!==null&&fee>=0&&shipping>=0&&!p.mixed;
-  const contribution=cost?.totalNet!==null&&cost?.totalNet!==undefined&&saleNet!==null?saleNet+(deliveryNet??0)-cost.totalNet:null,result=full?contribution-fee-shipping:null;
-  return h('details',{style:{margin:'8px 12px 12px',padding:10,border:'1px solid #34533f',borderRadius:7,background:'#0b1b12'}},h('summary',{style:{cursor:'pointer',color:'#b5dcc3'}},'💰 Rentowność · '+(cost?.totalNet!==null&&cost?.totalNet!==undefined?'materiały z kompletacją: '+money(cost.totalNet)+' netto':'materiały: '+(error||(!catalog?'cennik do wczytania':'dane do uzupełnienia')))+' · sprzedaż: '+(saleNet===null?'brak ceny':money(saleNet)+' netto')),
+  const result=materialContribution(cost,saleNet,fee,p.mixed);
+  return h('details',{onToggle:e=>setOpened(e.currentTarget.open),style:{margin:'8px 12px 12px',padding:10,border:'1px solid #34533f',borderRadius:7,background:'#0b1b12'}},h('summary',{style:{cursor:'pointer',color:'#b5dcc3'}},'💰 '+(result!==null?'Pozostaje: '+money(result)+' netto':'Rentowność')+' · materiały: '+(cost?.complete?money(cost.knownSubtotal)+' netto':error||(!catalog?'wczytuję':'dane do uzupełnienia'))),
    error&&h('p',null,error),!catalog&&h('p',null,'Cennik materiałów jest dostępny w zakładce Marża. Niepełne dane nie są traktowane jako zerowy koszt.'),
    catalog&&h('div',null,
     h('label',null,'Cennik zakupu ',h('select',{value:firm||'',onChange:e=>update('firm',e.target.value)},h('option',{value:''},'Wybierz'),h('option',{value:'AR'},'ARLIS'),h('option',{value:'F'},'FAVOUR'))),
     firm!=='AR'&&h('label',{style:{display:'block'}},h('input',{type:'checkbox',checked:extra.shared===true,onChange:e=>update('shared',e.target.checked)}),' Brakujące stawki uzupełnij cenami ARLIS jako szacunek'),
-    ...cost.lines.map((l,i)=>h('div',{key:i,style:{display:'flex',gap:10,justifyContent:'space-between',padding:'4px 0',fontSize:12}},h('span',null,l.label+' · '+Number(l.quantity.toFixed(4))+' '+l.unit),h('span',null,money(l.net)))),
+    ...cost.lines.map((l,i)=>h('div',{key:i,style:{display:'flex',gap:10,justifyContent:'space-between',padding:'4px 0',fontSize:12}},h('span',null,l.label+' · '+Number(l.quantity.toFixed(4))+' '+l.unit),h('span',{style:{whiteSpace:'nowrap'}},money(l.net)))),
     cost.missing.length>0&&h('p',{style:{color:'#ffd391'}},'Niepełna wycena: '+cost.missing.join(' ')),cost.warnings.length>0&&h('p',{style:{color:'#ffd391'}},cost.warnings.join(' ')),
-    cost.complete&&h('p',null,'Kompletacja '+catalog.rules.assemblyRate*100+'% materiałów i kartonów: '+money(cost.assembly)+' netto. Paczki / radełka: '+cost.parcels+'. Kartony są propozycją według długości odcinków, do sprawdzenia przy pakowaniu.'),
-    contribution!==null&&!p.mixed&&h('p',null,'Pozostaje po materiałach i kompletacji: '+money(contribution)+' netto — przed kurierem, prowizją, reklamą i kosztami stałymi.'),
-    p.mixed&&h('p',{style:{color:'#ffd391'}},'Zamówienie mieszane: brak kosztów pozostałych produktów. Pełna marża nie jest wyliczana.'),
-    h('div',{style:{display:'flex',gap:15,flexWrap:'wrap'}},...['shipping','fee','delivery'].map((name,i)=>h('label',{key:name},['Koszt kuriera netto / zamówienie','Prowizja netto / zamówienie','Dostawa pobrana od klienta netto'][i],h('input',{type:'number',min:0,step:0.01,value:extra[name]??(name==='delivery'&&sourceDelivery!==null?sourceDelivery.toFixed(2):''),onChange:e=>update(name,e.target.value),style:{display:'block'}})))),
-    full?h('strong',{style:{color:result<0?'#ffb2a9':'#a7e2ba'}},'Wynik przed reklamą i kosztami stałymi: '+money(result)+' netto · marża '+((saleNet+deliveryNet)>0?100*result/(saleNet+deliveryNet):0).toFixed(2)+'%'):h('p',null,'Pełny wynik wymaga kompletnych materiałów, ceny sprzedaży, opłaty za dostawę od klienta, kuriera i prowizji. Wpisz 0 tylko, gdy kwota nie występuje.'),
-    h('p',{style:{fontSize:11,color:'#97afa1'}},'Wycena szacunkowa według faktur. Doliczenia do zamówienia są zapamiętane w tej przeglądarce. Kwoty sprzedaży nie są zmieniane.')));
+    h('p',null,'Sprzedaż towaru netto: '+(saleNet===null?'brak ceny':money(saleNet))),
+    h('p',{role:'status'},feeBusy?'Pobieram prowizję Allegro…':feeError||(!p.orderId?'Brak powiązania z zamówieniem Allegro.':fee?.confirmed?'Prowizja Allegro netto: '+money(fee.net)+' (po zwrotach prowizji)':'Allegro nie potwierdziło jeszcze naliczonej prowizji.')),
+    p.account&&p.orderId&&h('button',{disabled:feeBusy,onClick:refreshFee},'Odśwież prowizję'),
+    fee?.details?.length>0&&h('details',null,h('summary',null,'Składniki prowizji'),...fee.details.map((d,i)=>h('div',{key:i},d.name+': '+money(d.net)+' netto'))),
+    p.mixed&&h('p',{style:{color:'#ffd391'}},'Zamówienie mieszane: brak kosztów pozostałych produktów. Wynik nie jest wyliczany.'),
+    result!==null?h('p',null,h('strong',{style:{color:result<0?'#ffb2a9':'#a7e2ba',fontSize:18}},'Pozostaje: '+money(result)+' netto')):h('p',null,'Wynik pojawi się po uzupełnieniu materiałów i potwierdzeniu prowizji z Allegro.'),
+    h('p',{style:{fontSize:11,color:'#97afa1'}},'Sprzedaż towaru − materiały i opakowanie − naliczona prowizja. Bez dostawy i kompletacji, przed reklamą, podatkiem dochodowym i kosztami stałymi. Zapas: profile okienne i drzwiowe 6%, siatka 10% powierzchni.')));
  }
- Object.assign(api,{meshCut,mosquitoMaterialCost,loadMosquitoCatalog,MosquitoCostSettings,MosquitoOrderCost});
+ Object.assign(api,{loadOrderFees,materialContribution,meshCut,mosquitoMaterialCost,loadMosquitoCatalog,MosquitoCostSettings,MosquitoOrderCost});
 })(typeof window==='object'?window:globalThis);
 
 // Private supplier catalog: costs are loaded from the authenticated catalog, never embedded here.
@@ -651,19 +663,20 @@
   function SourceBadge({item}){return root.React.createElement('span',{style:{...ui,cursor:'default',fontWeight:700,fontSize:12,whiteSpace:'nowrap',background:item._isShopify?'#123b36':'#2b2549'},title:item._isShopify?'Sklep internetowy':'Konto Allegro'},sourceName(item));}
   function LabelCheckbox({item,queue}){return root.React.createElement('input',{type:'checkbox','aria-label':'Zaznacz zamówienie: '+sourceName(item)+' '+(item._shopifyOrder?.number||item.allegroOrderId),title:'Zaznacz do usunięcia, pobrania etykiety lub przekazania',checked:queue.selection.includes(identity(item)),onChange:()=>queue.toggle(identity(item)),style:{width:18,height:18,accentColor:'#b59aff'}});}
   function Toolbar({queue,trash,all,shipments,keyProvider,onForward,tracking}){
-    const R=root.React,h=R.createElement,[busy,setBusy]=R.useState(false),[message,setMessage]=R.useState('');
+    const R=root.React,h=R.createElement,[busy,setBusy]=R.useState(false),[message,setMessage]=R.useState(''),[expanded,setExpanded]=R.useState(false);
     async function labels(forward){setBusy(true);setMessage('Pobieram etykiety…');try{const files=await collectLabels(queue.selection,all,shipments,keyProvider());const selected=all.filter(item=>queue.selection.includes(identity(item)));if(forward)onForward(files,packingNote(selected),labelFileRefs(selected),selected);else files.forEach(download);setMessage('Pobrano '+files.length+' etykiet.');}catch(e){setMessage(e.message);}finally{setBusy(false);}}
-    return h('section',{'aria-label':'Wspólna obsługa zamówień',style:{padding:14,background:'#0e1b2a',border:'1px solid #284159',borderRadius:10,marginBottom:12}},
+    return h('section',{'aria-label':'Wspólna obsługa zamówień',className:'msh-sync-panel','data-expanded':expanded,style:{padding:14,background:'#0e1b2a',border:'1px solid #284159',borderRadius:10,marginBottom:12}},
+      h('button',{className:'msh-sync-toggle','aria-expanded':expanded,onClick:()=>setExpanded(v=>!v)},'⚙ Synchronizacja i narzędzia '+(expanded?'▴':'▾')),
       h('strong',null,'Jedna kolejka: Allegro + sklepy'),h('p',{style:{fontSize:12,color:'#a3bccd',margin:'7px 0'}},'A = Allegro · S = sklep. Zakładki sklepów zachowują archiwum. Status realizacji jest wspólny, dane sklepu pokazują stan z importu.'),
       h('div',{style:{display:'flex',gap:7,flexWrap:'wrap'}},...Object.entries(STORES).map(([s,c])=>{const info=queue.sources[s];return h('span',{key:s,style:{...ui,cursor:'default',fontSize:12,color:info?.ok===false?'#ffb99e':'#bddccf'}},'S · '+c.label+': '+(!info?'sprawdzam…':info.ok?info.count+' odebranych'+(!info.connected?' · import niepołączony':''):info.error+' · zachowano poprzednią listę'));})),
-      h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}},h('button',{style:ui,disabled:queue.loading,onClick:queue.refresh},queue.loading?'Pobieram sklepy…':'Odśwież sklepy'),h('span',{style:{alignSelf:'center'}},'Zaznaczone: '+queue.selection.length),h('button',{style:ui,disabled:busy||!queue.selection.length,onClick:()=>labels(false)},'Pobierz zaznaczone PDF'),h('button',{style:ui,disabled:busy||!queue.selection.length,onClick:()=>labels(true)},'Przekaż etykiety…'),h('button',{style:ui,disabled:busy||!queue.selection.length,onClick:queue.clear},'Odznacz zamówienia')),
+      h('div',{className:queue.selection.length?'msh-batch-active':'',style:{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}},h('button',{style:ui,disabled:queue.loading,onClick:queue.refresh},queue.loading?'Pobieram sklepy…':'Odśwież sklepy'),h('span',{style:{alignSelf:'center'}},'Zaznaczone: '+queue.selection.length),h('button',{style:ui,disabled:busy||!queue.selection.length,onClick:()=>labels(false)},'Pobierz zaznaczone PDF'),h('button',{style:ui,disabled:busy||!queue.selection.length,onClick:()=>labels(true)},'Przekaż etykiety…'),h('button',{style:ui,disabled:busy||!queue.selection.length,onClick:queue.clear},'Odznacz zamówienia')),
       h(root.MSHCarrierTracking.Panel,{tracking}),
       trash&&h(root.MSHOrderTrash.Controls,{trash,queue,all}),
       message&&h('p',{role:'status',style:{whiteSpace:'pre-wrap',color:'#ffe0a3',fontSize:13}},message));
   }
   function ShopRow({item,queue,status,onStatus,keyProvider,onForward,onCreated,trackingResult}){
     const h=root.React.createElement,[labelOpen,setLabelOpen]=root.React.useState(false),o=item._shopifyOrder,cfg=STORES[item._store],opened=queue.opened===identity(item);
-    return h('article',{style:{border:'1px solid #31566a',borderRadius:9,margin:'8px 0',padding:12,background:'#102530'}},
+    return h('article',{className:'msh-order-card msh-shop-order',style:{border:'1px solid #31566a',borderRadius:9,margin:'8px 0',padding:12,background:'#102530'}},
       h('div',{style:{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}},h(LabelCheckbox,{item,queue}),h(SourceBadge,{item}),h('strong',null,o.number),h('span',null,item.klientImie||'Brak danych odbiorcy'),h('span',null,Number.isFinite(Number(o.amount))?Number(o.amount).toFixed(2)+' '+o.currency:'Brak kwoty'),h('span',null,o.cancelled?'Anulowane':status),h(root.MSHCarrierTracking.Badge,{result:trackingResult}),
         h('button',{style:ui,onClick:()=>queue.setOpened(opened?'':identity(item))},opened?'Zwiń obsługę':'Produkty, realizacja i etykiety'),
         h('button',{style:ui,onClick:()=>setLabelOpen(true)},'Etykieta'),

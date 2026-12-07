@@ -3,19 +3,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>MSH — Mobile Sales Hub v20261207.269</title>
-<script src="./order-trash.js?v=20261207.269"></script>
-<script src="./shopify-production.js?v=20261207.269"></script>
-<script src="./carrier-tracking.js?v=20261207.269"></script>
-<script src="./monthly-documents.js?v=20261207.269"></script>
-<script src="./label-recipients.js?v=20261207.269"></script>
-<script src="./albama-fakturownia.js?v=20261207.269"></script>
-<script src="./main-fakturownia.js?v=20261207.269"></script>
+<title>MSH — Mobile Sales Hub v20261207.270</title>
+<link rel="stylesheet" href="./mobile.css?v=20261207.270">
+<script src="./order-trash.js?v=20261207.270"></script>
+<script src="./shopify-production.js?v=20261207.270"></script>
+<script src="./carrier-tracking.js?v=20261207.270"></script>
+<script src="./monthly-documents.js?v=20261207.270"></script>
+<script src="./label-recipients.js?v=20261207.270"></script>
+<script src="./albama-fakturownia.js?v=20261207.270"></script>
+<script src="./main-fakturownia.js?v=20261207.270"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="./gallery-messages.js?v=20261120-2"></script>
 <script>
-   window.__MOSK_VERSION='20261207.269';
+   window.__MOSK_VERSION='20261207.270';
   console.log('%cMSH v'+window.__MOSK_VERSION,'color:#7acf7a;font-weight:bold;font-size:14px');
 
   // Rejestracja Service Workera dla Web Push
@@ -1793,6 +1794,7 @@ function ZleceniaSearchBox(props) {
 function App() {
   const [activeProfile, setActiveProfile] = useState(() => localStorage.getItem('active_profile') || "");
   const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).has("code") ? "allegro" : "zamowienia");
+  const [mobileNavOpen,setMobileNavOpen]=useState(false);
   const unifiedQueue = window.MosquitoUnified.useQueue(getWorkerKey, tab === "zamowienia");
   const orderTrash = window.MSHOrderTrash.useTrash(getWorkerKey, tab === "zamowienia");
   function markUnifiedProcessing(ids) {
@@ -7945,6 +7947,8 @@ function App() {
       fontSize: 14
     }
   }, "← Ekran wyboru"))))), /*#__PURE__*/React.createElement("div", {
+    className:'msh-main-nav',
+    'data-expanded':mobileNavOpen,
     style: {
       display: "flex",
       borderBottom: "1px solid #1e2a1e",
@@ -8002,9 +8006,10 @@ function App() {
     }
   }, "🔄 Sprawdź ponownie")), [["zamowienia", "📦 Zamówienia"], ["al_zam", "🛒 Allegro"], ["baza", "📋 Zlecenia"], ["zapytania", "📨 KAL"], ["stat", "📊 Stat"], ["monthly_documents", "🗂️ Dokumenty"], ["produkcja", "🏭 Produkcja"], ["kalk", "🧮 Kalkulator"], ["wycena", "🔢 Wycena"], ["wystaw", "🏪 Wystaw"], ["marza", "💰 Marża"], ["dpd_szybkie", "🚚 DPD"], ["shopify", "🛍️ ARLIS"], ["shopify_albama", "🛍️ ALBAMA"], ["shopify_oktomo", "🛍️ OKTOMO"], ["shopify_everis", "🛍️ EVERIS"], ["galerie", "📷 Galerie"], ["ai", "✦ AI"]].map(([id, l]) => /*#__PURE__*/React.createElement("button", {
     key: id,
+    'data-mobile-primary':['zamowienia','baza','monthly_documents'].includes(id),
     className: `tab ${tab === id ? "on" : ""}`,
-    onClick: () => setTab(id)
-  }, l)), /*#__PURE__*/React.createElement("button", {
+    onClick: () => {setTab(id);setMobileNavOpen(false);}
+  }, l)), React.createElement('button',{className:'tab msh-mobile-more','aria-expanded':mobileNavOpen,onClick:()=>setMobileNavOpen(v=>!v)},mobileNavOpen?'✕ Zwiń':'☰ Więcej'), /*#__PURE__*/React.createElement("button", {
     className: `tab ${tab === "allegro" || tab === "ustawienia" || tab === "historia" ? "on" : ""}`,
     onClick: () => {
       const pin = localStorage.getItem("admin_pin");
@@ -8096,6 +8101,7 @@ function App() {
       padding: "7px 14px"
     }
   }, "🧾 Fakturownia")), /*#__PURE__*/React.createElement("div", {
+    className:'msh-main-container',
     style: {
       padding: 16,
       maxWidth: 1100,
@@ -9695,12 +9701,14 @@ function App() {
       })();
       return /*#__PURE__*/React.createElement("div", {
         key: idx,
+        className:'msh-order-card',
         style: {
           borderBottom: '1px solid #0f1f2f',
           background: isWyslano ? idx % 2 === 0 ? '#040c04' : '#081508' : isRealizacja ? idx % 2 === 0 ? '#091509' : '#112311' : isZapisaneBezetykiety ? idx % 2 === 0 ? '#1a1400' : '#201900' : idx % 2 === 0 ? '#090e1a' : '#111828',
           opacity: isWyslano ? 0.6 : 1
         }
       }, /*#__PURE__*/React.createElement("div", {
+        className:'msh-order-card-header',
         style: {
           display: 'flex',
           alignItems: 'center',
@@ -10178,6 +10186,7 @@ function App() {
           title: "Usuń notatkę"
         }, "✕"));
       }(), /*#__PURE__*/React.createElement("div", {
+        className:'msh-order-actions',
         style: {
           display: 'flex',
           gap: 4,
@@ -10754,9 +10763,10 @@ function App() {
           marginTop: 4,
           color: '#9a7a3a'
         }
-      }, imp.nabywcaUlica, " ", imp.nabywcaKod, " ", imp.nabywcaMiasto)), isMosk && React.createElement(window.MosquitoShopify.MosquitoOrderCost,{apiKey:getWorkerKey(),orderKey:"allegro_"+imp.kontoId+"_"+imp.allegroOrderId,order:{firma:_costFirm,pozycje:_costOrders.flatMap(o=>o.pozycje||[])},saleGross:imp._isManual&&!(imp.kwotaBrutto||imp.totalAmount)?null:(imp.kwotaBrutto??imp.totalAmount??null),deliveryGross:imp.deliveryCost||0,currency:imp.kwotaWaluta||"PLN",mixed:!!imp.pozycje?.some(x=>!window.MosquitoShopify.isMosquito({title:x.nazwa||""}))}));
+      }, imp.nabywcaUlica, " ", imp.nabywcaKod, " ", imp.nabywcaMiasto)), isMosk && React.createElement(window.MosquitoShopify.MosquitoOrderCost,{apiKey:getWorkerKey(),orderKey:"allegro_"+imp.kontoId+"_"+imp.allegroOrderId,account:imp.kontoId,orderId:imp._isManual?null:imp.allegroOrderId,order:{firma:_costFirm,pozycje:_costOrders.flatMap(o=>o.pozycje||[])},saleGross:imp._isManual&&!(imp.kwotaBrutto||imp.totalAmount)?null:(imp.kwotaBrutto??imp.totalAmount??null),deliveryGross:imp.deliveryCost||0,currency:imp.kwotaWaluta||"PLN",mixed:!!imp.pozycje?.some(x=>!window.MosquitoShopify.isMosquito({title:x.nazwa||""}))}));
     };
-    return /*#__PURE__*/React.createElement("div", null, React.createElement(window.MosquitoUnified.Toolbar,{queue:unifiedQueue,trash:orderTrash,all:[...operationalImports,...reczneWRealizacji],shipments:allegroShipments,keyProvider:getWorkerKey,onForward:forwardUnifiedLabels,tracking:carrierTracking}), /*#__PURE__*/React.createElement("div", {
+    return /*#__PURE__*/React.createElement("div", {className:'msh-orders'}, React.createElement(window.MosquitoUnified.Toolbar,{queue:unifiedQueue,trash:orderTrash,all:[...operationalImports,...reczneWRealizacji],shipments:allegroShipments,keyProvider:getWorkerKey,onForward:forwardUnifiedLabels,tracking:carrierTracking}), /*#__PURE__*/React.createElement("div", {
+      className:'msh-order-filters',
       style: {
         display: 'flex',
         alignItems: 'center',
@@ -10767,6 +10777,7 @@ function App() {
     }, /*#__PURE__*/React.createElement("button", {
       onClick: () => { fetchAllegroOrders(); unifiedQueue.refresh(); },
       disabled: allegroImportLoading,
+      className:'msh-fetch-orders',
       style: {
         padding: '6px 16px',
         fontSize: 14,
@@ -10852,7 +10863,8 @@ function App() {
         color: '#afffaf',
         marginLeft: 'auto'
       }
-    }, "➕ Dodaj ręcznie")), (allegroImportError || allegroImportInfo ? React.createElement("p", {role: allegroImportError ? "alert" : "status", style: {padding: "10px 14px", border: "1px solid " + (allegroImportError ? "#9f5555" : "#3c7361"), borderRadius: 6, color: allegroImportError ? "#ffaaaa" : "#a4dbc5", overflowWrap: "anywhere"}}, allegroImportError || allegroImportInfo) : null), /*#__PURE__*/React.createElement("div", {
+    }, "➕ Dodaj ręcznie")), (allegroImportError || allegroImportInfo ? React.createElement("p", {className:'msh-import-status',role: allegroImportError ? "alert" : "status", style: {padding: "10px 14px", border: "1px solid " + (allegroImportError ? "#9f5555" : "#3c7361"), borderRadius: 6, color: allegroImportError ? "#ffaaaa" : "#a4dbc5", overflowWrap: "anywhere"}}, allegroImportError || allegroImportInfo) : null), /*#__PURE__*/React.createElement("div", {
+      className:'msh-order-tabs',
       style: {
         display: 'flex',
         borderBottom: '2px solid #1a2a1a',
@@ -12679,6 +12691,7 @@ function App() {
             overflowX: 'auto'
           }
         }, /*#__PURE__*/React.createElement("table", {
+          className:'msh-invoice-table',
           style: {
             width: '100%',
             borderCollapse: 'collapse',
