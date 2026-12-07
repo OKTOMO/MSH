@@ -3,19 +3,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>MSH — Mobile Sales Hub v20261207.268</title>
-<script src="./order-trash.js?v=20261207.268"></script>
-<script src="./shopify-production.js?v=20261207.268"></script>
-<script src="./carrier-tracking.js?v=20261207.268"></script>
-<script src="./monthly-documents.js?v=20261207.268"></script>
-<script src="./label-recipients.js?v=20261207.268"></script>
-<script src="./albama-fakturownia.js?v=20261207.268"></script>
-<script src="./main-fakturownia.js?v=20261207.268"></script>
+<title>MSH — Mobile Sales Hub v20261207.269</title>
+<script src="./order-trash.js?v=20261207.269"></script>
+<script src="./shopify-production.js?v=20261207.269"></script>
+<script src="./carrier-tracking.js?v=20261207.269"></script>
+<script src="./monthly-documents.js?v=20261207.269"></script>
+<script src="./label-recipients.js?v=20261207.269"></script>
+<script src="./albama-fakturownia.js?v=20261207.269"></script>
+<script src="./main-fakturownia.js?v=20261207.269"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="./gallery-messages.js?v=20261120-2"></script>
 <script>
-   window.__MOSK_VERSION='20261207.268';
+   window.__MOSK_VERSION='20261207.269';
   console.log('%cMSH v'+window.__MOSK_VERSION,'color:#7acf7a;font-weight:bold;font-size:14px');
 
   // Rejestracja Service Workera dla Web Push
@@ -2239,7 +2239,7 @@ function App() {
   const [zamSearch, setZamSearch] = useState('');
   const [zamKonto, setZamKonto] = useState('');
   const [zamOnlyInvoice, setZamOnlyInvoice] = useState(false);
-  const [zamInvoiceFrom, setZamInvoiceFrom] = useState(() => new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
+  const [zamInvoiceFrom, setZamInvoiceFrom] = useState(() => {const saved=localStorage.getItem('msh_invoice_from');if(/^\d{4}-\d{2}-\d{2}$/.test(saved||''))return saved;const now=new Date();return now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-01';});
   const [mergeSelected, setMergeSelected] = useState(new Set());
   const [batchMailSelected, setBatchMailSelected] = useState([]);
   const [zamTab, setZamTab] = useState('nowe');
@@ -9604,10 +9604,11 @@ function App() {
       return ALLEGRO_STATUS_MAP[imp.fulfillmentStatus || ''] || 'Nowe';
     };
     const operationalImports = [...allegroImportResults, ...unifiedQueue.records].filter(i=>!orderTrash.has(window.MosquitoUnified.identity(i))).sort((a,b)=>String(b.boughtAt||b.data||'').localeCompare(String(a.boughtAt||a.data||'')));
+    const pendingInvoiceList=window.MosquitoUnified.pendingInvoiceOrders(operationalImports,invoicesSent,{source:zamKonto,from:zamInvoiceFrom,search:zamSearch});
+    const pendingInvoiceIds=new Set(pendingInvoiceList.map(item=>window.MosquitoUnified.identity(item)));
     const filteredAll = operationalImports.filter(imp => {
       if (!window.MosquitoUnified.matchesSource(imp, zamKonto)) return false;
-      if (zamOnlyInvoice && (!imp.invoiceRequired || invoicesSent[imp.allegroOrderId])) return false;
-      if (zamOnlyInvoice && zamInvoiceFrom && imp.boughtAt && imp.boughtAt.slice(0, 10) < zamInvoiceFrom) return false;
+      if (zamOnlyInvoice && !pendingInvoiceIds.has(window.MosquitoUnified.identity(imp))) return false;
       if (zamSearch) {
         const q = zamSearch.toLowerCase();
         return (imp.klientImie || '').toLowerCase().includes(q) || (imp.klientLogin || '').toLowerCase().includes(q) || (imp.klientMiasto || '').toLowerCase().includes(q) || (imp.offerNames || '').toLowerCase().includes(q);
@@ -10806,8 +10807,8 @@ function App() {
       key: k,
       value: k
     }, k.startsWith('shopify:')?'S · '+window.MosquitoUnified.STORES[k.slice(8)].label:'A · '+k))), /*#__PURE__*/React.createElement("button", {
-      onClick: () => setZamOnlyInvoice(v => !v),
-      title: "Pokaż tylko zamówienia z żądaniem faktury (jeszcze nie wystawionej)",
+      onClick: () => {setZamOnlyInvoice(!zamOnlyInvoice);setZamTab(zamOnlyInvoice?'nowe':'do_faktury');},
+      title: 'Zamówienia bez przypisanej faktury od '+zamInvoiceFrom+'; uwzględnia wybrane źródło i wyszukiwanie',
       style: {
         padding: '5px 10px',
         fontSize: 13,
@@ -10818,13 +10819,10 @@ function App() {
         color: zamOnlyInvoice ? '#dfaf4a' : '#4a6a4a',
         fontWeight: zamOnlyInvoice ? 700 : 400
       }
-    }, "🧾❗", (() => {
-      const n = allegroImportResults.filter(i => i.invoiceRequired && !invoicesSent[i.allegroOrderId]).length;
-      return n > 0 ? ` (${n})` : '';
-    })(), zamOnlyInvoice ? ' ✓' : ''), zamOnlyInvoice && /*#__PURE__*/React.createElement("input", {
+    }, '🧾 Do wystawienia ('+pendingInvoiceList.length+')', zamOnlyInvoice ? ' ✓' : ''), /*#__PURE__*/React.createElement("input", {
       type: "date",
       value: zamInvoiceFrom,
-      onChange: e => setZamInvoiceFrom(e.target.value),
+      onChange: e => {setZamInvoiceFrom(e.target.value);localStorage.setItem('msh_invoice_from',e.target.value);},
       title: "Pokaż faktury od daty",
       style: {
         padding: '4px 8px',
@@ -10941,7 +10939,7 @@ function App() {
     })()), (() => {
       const fvCount = Object.keys(invoicesSent).filter(k => invoicesSent[k]?.id).length;
       return /*#__PURE__*/React.createElement("button", {
-        onClick: () => setZamTab('faktury_zam'),
+        onClick: () => {setZamOnlyInvoice(false);setZamTab('faktury_zam');},
         style: {
           padding: '6px 12px',
           fontSize: 12,
@@ -10953,7 +10951,7 @@ function App() {
           color: zamTab === 'faktury_zam' ? '#cf9fff' : '#9a6abf',
           borderBottom: zamTab === 'faktury_zam' ? '2px solid #9a4acf' : '2px solid transparent'
         }
-      }, "🧾 Faktury (", fvCount, ")");
+      }, "🧾 Wystawione faktury (", fvCount, ")");
     })(), /*#__PURE__*/React.createElement("button", {
       onClick: () => {
         const _pin = localStorage.getItem('admin_pin');
@@ -12975,7 +12973,7 @@ function App() {
         })))));
       }
       if (zamTab === 'porzucone' || zamTab === 'szablony_fak' || zamTab === 'faktury_zam' || zamTab === 'wiadomosci_zam' || zamTab === 'reklamacje_zam') return null;
-      const active = zamTab === 'nowe' ? noweList : zamTab === 'realizacja' ? realizacjaList : zrealizowaneList;
+      const active = zamTab === 'do_faktury' ? pendingInvoiceList : zamTab === 'nowe' ? noweList : zamTab === 'realizacja' ? realizacjaList : zrealizowaneList;
       const queuePageKey=JSON.stringify([zamTab,zamKonto,zamSearch,zamOnlyInvoice,zamInvoiceFrom]);
       const visibleRows=window.MosquitoUnified.pageRows(active,unifiedQueue.pageFor(queuePageKey));
       if (active.length === 0 && allegroImportResults.length > 0) return /*#__PURE__*/React.createElement("div", {
@@ -12984,7 +12982,7 @@ function App() {
           color: '#3a5a3a',
           padding: '40px 0'
         }
-      }, zamTab === 'nowe' ? '🎉 Brak nowych zamówień!' : zamTab === 'realizacja' ? 'Brak zamówień w realizacji' : 'Brak zrealizowanych');
+      }, zamTab === 'do_faktury' ? 'Brak zamówień do wystawienia faktury w wybranym okresie.' : zamTab === 'nowe' ? '🎉 Brak nowych zamówień!' : zamTab === 'realizacja' ? 'Brak zamówień w realizacji' : 'Brak zrealizowanych');
       return /*#__PURE__*/React.createElement("div", null, _batchSel.length > 0 && zamTab === 'realizacja' && /*#__PURE__*/React.createElement("div", {
         style: {
           background: "#1a1a3a",

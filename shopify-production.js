@@ -519,6 +519,17 @@
     return reasons;
   }
   const shouldStartProcessing=status=>!status||status==='Nowe';
+  function pendingInvoiceOrders(items,invoices,{source='',from='',search=''}={}){
+    const seen=new Set(),q=search.toLowerCase();
+    return items.filter(item=>{
+      const key=identity(item),document=invoices[item.allegroOrderId];
+      if(seen.has(key)||!item.invoiceRequired||document?.id||document?.number||item.cancelled||item.fulfillmentStatus==='CANCELLED'||!matchesSource(item,source))return false;
+      const date=String(item.boughtAt||item.data||'').slice(0,10);
+      if(from&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&date<from)return false;
+      if(q&&![item.klientImie,item.klientLogin,item.klientMiasto,item.offerNames].some(value=>String(value||'').toLowerCase().includes(q)))return false;
+      seen.add(key);return true;
+    });
+  }
   function parcelReady(parcel){return ['length','width','height'].every(n=>Number.isInteger(Number(parcel[n]))&&Number(parcel[n])>0&&Number(parcel[n])<=64)&&Number(parcel.weight)>0&&Number(parcel.weight)<=25&&!!String(parcel.content||'').trim()&&String(parcel.content).length<=35;}
   function ApaczkaControls({item,keyProvider,onForward,onRefresh,onCreated,status,onBusy}){
     const R=root.React,h=R.createElement,o=item._shopifyOrder,ui=shippingUi;
@@ -663,5 +674,5 @@
         h('a',{href:'https://admin.shopify.com/store/'+cfg.admin+'/orders/'+encodeURIComponent(o.id),target:'_blank',rel:'noopener noreferrer',style:{color:'#9de3ed'}},'Sprawdź bieżące zamówienie w Shopify ↗'),
         item._store!=='albama'&&h('iframe',{id:'shopify-store-frame',src:'./shopify-zamowienia.html?v=20261127-queue&store='+item._store+'&order='+encodeURIComponent(o.id)+'&work=1',title:'Obsługa '+sourceName(item)+' '+o.number,style:{width:'100%',height:'76vh',border:0,borderRadius:8,marginTop:10}})));
   }
-  root.MosquitoUnified={STORES,sourceName,identity,normalize,matchesSource,pageRows,readInbox,readLabel,collectLabels,packingNote,useQueue,SourceBadge,LabelCheckbox,Toolbar,ShopRow,Pager,cosmeticCode,cosmeticLabel,apaczkaMissing,shouldStartProcessing,parcelReady,labelFileName,labelFileRefs,processingOrderIds};
+  root.MosquitoUnified={STORES,sourceName,identity,normalize,matchesSource,pageRows,readInbox,readLabel,collectLabels,packingNote,useQueue,SourceBadge,LabelCheckbox,Toolbar,ShopRow,Pager,cosmeticCode,cosmeticLabel,apaczkaMissing,shouldStartProcessing,pendingInvoiceOrders,parcelReady,labelFileName,labelFileRefs,processingOrderIds};
 })(typeof window!=='undefined'?window:globalThis);
