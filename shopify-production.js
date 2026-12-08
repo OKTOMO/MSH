@@ -535,6 +535,11 @@
     for(let n=1;n<items.length;n++){const proposed=items.slice(0,n).join('; ')+'; +'+(items.length-n)+' poz.';if(proposed.length<=limit)content=proposed;else break;}
     return {content,full,items,needsReview,truncated:true};
   }
+  function storeCourier(method){
+    const name=String(method||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l').toLowerCase().trim();
+    const match=name.match(/^(?:kurier\s+)?(dpd|dhl)(?:\s+kurier)?(?:\s+(?:pod adres|do domu|standard))?$/);
+    return match?match[1].toUpperCase():null;
+  }
   function apaczkaMissing(order,state,store){
     const reasons=[];
     if(!state?.configured)reasons.push('Brak połączenia Apaczki dla tego sklepu.');
@@ -543,7 +548,9 @@
     if(order.cancelled)reasons.push('Zamówienie jest anulowane.');
     if(order.financialStatus!=='paid')reasons.push('Zamówienie nie jest opłacone.');
     if(order.fulfillmentStatus!=='unfulfilled')reasons.push(order.fulfillmentStatus==='fulfilled'?'Zamówienie jest już zrealizowane.':'Sprawdź stan realizacji w Shopify.');
-    if(!/^(?:Paczkomat InPost|Kurier InPost)(?:\s|$)/iu.test(order.shippingMethod||''))reasons.push('Bezpośrednie nadanie tej metody dostawy nie jest jeszcze dostępne.');
+    const carrier=storeCourier(order.shippingMethod);
+    if(carrier){if(state?.couriers?.[carrier]?.available!==true)reasons.push('Nie potwierdzono usługi '+carrier+' z nadaniem bez podjazdu. Odśwież dane lub sprawdź ofertę Apaczki.');}
+    else if(!/^(?:Paczkomat InPost|Kurier InPost)(?:\s|$)/iu.test(order.shippingMethod||''))reasons.push('Bezpośrednie nadanie tej metody dostawy nie jest jeszcze dostępne.');
     else if(/^Paczkomat InPost(?:\s|$)/iu.test(order.shippingMethod||'')&&!order.pickupPoint)reasons.push('Brak wybranego Paczkomatu. Klient wybiera go po płatności. Odśwież zamówienie po wyborze punktu.');
     const a=order.shipping||{};
     if(a.countryCode!=='PL')reasons.push('Nadawanie jest dostępne tylko w Polsce.');
@@ -620,6 +627,7 @@
       locker&&h('p',null,'Paczkomat: '+(o.pickupPoint||'nie został wybrany')),
       !state&&h('button',{style:{...ui,marginLeft:8},disabled:busy,onClick:()=>run(refresh)},busy?'Sprawdzam etykietę…':'Spróbuj ponownie'),
       state&&!state.configured&&h('p',null,'Brak konfiguracji Apaczki dla tego sklepu.'),
+      state?.couriers&&h('small',{style:{display:'block',color:'#a0cfdf',marginBottom:8}},'Nadanie bez podjazdu: '+['DPD','DHL'].map(carrier=>carrier+(state.couriers[carrier]?.available?' dostępny':' niedostępny')).join(' · ')),
       state?.pending&&h('p',null,'Sprawdź, czy zlecenie powstało w Apaczce. Ponowne nadanie jest wstrzymane.'),
       state?.link&&h('div',{style:{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center',marginTop:8}},
         h('strong',{style:{width:'100%',padding:'12px 0'}},'✅ Etykieta utworzona'),
