@@ -338,7 +338,11 @@
   const promise=fetch(base+'/integrations/allegro/order-fees?account='+encodeURIComponent(account)+'&id='+encodeURIComponent(id),{headers:{'x-api-key':key},cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Nie udało się pobrać prowizji.');return d;});
   feeCache.set(cacheKey,{at:Date.now(),promise});promise.catch(()=>feeCache.delete(cacheKey));return promise;
  }
- function materialContribution(cost,saleNet,fee,mixed){return !mixed&&cost?.complete&&Number.isFinite(saleNet)&&fee?.confirmed===true&&Number.isFinite(fee.net)&&fee.currency==='PLN'?saleNet-cost.knownSubtotal-fee.net:null;}
+ function effectiveOrderFee(actual,saleNet){
+  if(actual?.confirmed===true)return actual;
+  return Number.isFinite(saleNet)&&saleNet>=0?{confirmed:false,estimated:true,rate:0.11,net:saleNet*0.11,currency:'PLN'}:null;
+ }
+ function materialContribution(cost,saleNet,fee,mixed){return !mixed&&cost?.complete&&Number.isFinite(saleNet)&&(fee?.confirmed===true||fee?.estimated===true&&fee?.rate===0.11)&&Number.isFinite(fee.net)&&fee.currency==='PLN'?saleNet-cost.knownSubtotal-fee.net:null;}
  function MosquitoOrderCost(p){
   const R=root.React,h=R.createElement,storageKey='mosquito_order_cost_'+p.orderKey;
   const [catalog,setCatalog]=R.useState(null),[error,setError]=R.useState(''),[extra,setExtra]=R.useState(()=>{try{return JSON.parse(localStorage.getItem(storageKey)||'{}')}catch{return {}}});
@@ -351,8 +355,9 @@
   const firm=extra.firm||(p.order?.firma==='A'?'AR':p.order?.firma),cost=catalog&&mosquitoMaterialCost(catalog,p.order||{}, {firm,allowSharedRates:extra.shared===true});
   const saleGross=p.saleGross===null||p.saleGross===undefined||p.saleGross===''?null:Number(p.saleGross),vat=catalog?.rules.salesVat??23,saleNet=saleGross===null||!Number.isFinite(saleGross)||p.currency&&p.currency!=='PLN'?null:saleGross/(1+vat/100);
   const count=p.purchase&&root.MSHOrderProducts.quantityCheck(p.purchase,p.order);
-  const result=materialContribution(cost,saleNet,fee,p.mixed||count&&!count.matches);
-  return h('details',{onToggle:e=>setOpened(e.currentTarget.open),style:{margin:'8px 12px 12px',padding:10,border:'1px solid #34533f',borderRadius:7,background:'#0b1b12'}},h('summary',{style:{cursor:'pointer',color:'#b5dcc3'}},'💰 '+(count?.purchased!==null&&count?.purchased!==undefined?count.purchased+(count.ddz?' szt. kupionych':' jedn. kupionych')+' · '+count.manufactured+' szt. w wycenie · ':'')+(result!==null?'Pozostaje: '+money(result)+' netto':'Rentowność')+' · materiały: '+(cost?.complete?money(cost.knownSubtotal)+' netto':error||(!catalog?'wczytuję':'dane do uzupełnienia'))),
+  const appliedFee=effectiveOrderFee(fee,saleNet);
+  const result=materialContribution(cost,saleNet,appliedFee,p.mixed||count&&!count.matches);
+  return h('details',{onToggle:e=>setOpened(e.currentTarget.open),style:{margin:'8px 12px 12px',padding:10,border:'1px solid #34533f',borderRadius:7,background:'#0b1b12'}},h('summary',{style:{cursor:'pointer',color:'#b5dcc3'}},'💰 '+(count?.purchased!==null&&count?.purchased!==undefined?count.purchased+(count.ddz?' szt. kupionych':' jedn. kupionych')+' · '+count.manufactured+' szt. w wycenie · ':'')+(result!==null?(appliedFee?.estimated?'Szacunkowo pozostaje: ':'Pozostaje: ')+money(result)+' netto':'Rentowność')+' · materiały: '+(cost?.complete?money(cost.knownSubtotal)+' netto':error||(!catalog?'wczytuję':'dane do uzupełnienia'))),
    error&&h('p',null,error),!catalog&&h('p',null,'Cennik materiałów jest dostępny w zakładce Marża. Niepełne dane nie są traktowane jako zerowy koszt.'),
    count&&h('p',{style:{color:count.matches?'#b5dcc3':'#ffd391'}},'Kupione w Allegro: '+(count.purchased??'brak liczby')+(count.ddz?' szt. · DDZ':' jedn. oferty')+' · w wycenie: '+count.manufactured+' szt.'),
    count&&!count.matches&&h('p',{role:'alert',style:{color:'#ffd391'}},'Liczba sztuk w zleceniu różni się od zakupu. Sprawdź ilość w zleceniu — wynik rentowności wstrzymany.'),
@@ -362,14 +367,15 @@
     ...cost.lines.map((l,i)=>h('div',{key:i,style:{display:'flex',gap:10,justifyContent:'space-between',padding:'4px 0',fontSize:12}},h('span',null,l.label+' · '+Number(l.quantity.toFixed(4))+' '+l.unit),h('span',{style:{whiteSpace:'nowrap'}},money(l.net)))),
     cost.missing.length>0&&h('p',{style:{color:'#ffd391'}},'Niepełna wycena: '+cost.missing.join(' ')),cost.warnings.length>0&&h('p',{style:{color:'#ffd391'}},cost.warnings.join(' ')),
     h('p',null,'Sprzedaż towaru netto: '+(saleNet===null?'brak ceny':money(saleNet))),
+    appliedFee?.estimated&&h('p',{style:{color:'#ffd391'}},'Prowizja szacunkowa 11% od wartości towaru bez dostawy: '+money(appliedFee.net)+' netto. Założenie użytkownika; nie jest to opłata potwierdzona przez Allegro.'),
     h('p',{role:'status'},feeBusy?'Pobieram prowizję Allegro…':feeError||(!p.orderId?'Brak powiązania z zamówieniem Allegro.':fee?.confirmed?'Prowizja Allegro netto: '+money(fee.net)+' (po zwrotach prowizji)':'Allegro nie potwierdziło jeszcze naliczonej prowizji.')),
     p.account&&p.orderId&&h('button',{disabled:feeBusy,onClick:refreshFee},'Odśwież prowizję'),
     fee?.details?.length>0&&h('details',null,h('summary',null,'Składniki prowizji'),...fee.details.map((d,i)=>h('div',{key:i},d.name+': '+money(d.net)+' netto'))),
     p.mixed&&h('p',{style:{color:'#ffd391'}},'Zamówienie mieszane: brak kosztów pozostałych produktów. Wynik nie jest wyliczany.'),
-    result!==null?h('p',null,h('strong',{style:{color:result<0?'#ffb2a9':'#a7e2ba',fontSize:18}},'Pozostaje: '+money(result)+' netto')):h('p',null,'Wynik pojawi się po uzupełnieniu materiałów i potwierdzeniu prowizji z Allegro.'),
-    h('p',{style:{fontSize:11,color:'#97afa1'}},'Sprzedaż towaru − materiały i opakowanie − naliczona prowizja. Bez dostawy i kompletacji, przed reklamą, podatkiem dochodowym i kosztami stałymi. Zapas: profile okienne i drzwiowe 6%, siatka 10% powierzchni.')));
+    result!==null?h('p',null,h('strong',{style:{color:result<0?'#ffb2a9':'#a7e2ba',fontSize:18}},(appliedFee?.estimated?'Szacunkowo pozostaje: ':'Pozostaje: ')+money(result)+' netto')):h('p',null,'Wynik pojawi się po uzupełnieniu materiałów, wartości sprzedaży i zgodnej liczby sztuk.'),
+    h('p',{style:{fontSize:11,color:'#97afa1'}},'Sprzedaż towaru − materiały i opakowanie − prowizja rzeczywista lub szacunkowa11%. Bez dostawy i kompletacji, przed reklamą, podatkiem dochodowym i kosztami stałymi. Zapas: profile okienne i drzwiowe 6%, siatka 10% powierzchni.')));
  }
- Object.assign(api,{loadOrderFees,materialContribution,meshCut,mosquitoMaterialCost,loadMosquitoCatalog,MosquitoCostSettings,MosquitoOrderCost});
+ Object.assign(api,{loadOrderFees,effectiveOrderFee,materialContribution,meshCut,mosquitoMaterialCost,loadMosquitoCatalog,MosquitoCostSettings,MosquitoOrderCost});
 })(typeof window==='object'?window:globalThis);
 
 // Private supplier catalog: costs are loaded from the authenticated catalog, never embedded here.
