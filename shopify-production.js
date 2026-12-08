@@ -297,6 +297,16 @@
    if(!r)missing.push('Brak ceny '+key+' w cenniku '+normalizedFirm+'.');return r;
   }
   function add(label,qty,unit,r){if(!r)return;lines.push({label,quantity:qty,unit,unitNet:r.net,net:qty*r.net,source:r.source,sku:r.sku});}
+  function rotaryRate(size){
+   const own=catalog.firms[normalizedFirm].parts?.['rotary'+size];if(own)return own;
+   if([0,3,5,7,9,12,15,18].includes(size))return rate('parts','rotaryStandard');
+   if(size===20)return rate('parts','rotary20');
+   const reference=catalog.firms.SUPERIS_HURT?.parts?.['PL 05 300 U '+size];
+   if([22,25].includes(size)&&reference&&Number.isFinite(reference.net)&&reference.net>=0&&(normalizedFirm==='AR'||options.allowSharedRates)){
+    warnings.push('Uchwyt '+size+' mm: szacunek z cennika dostawcy ('+reference.source+'), nie z faktury zakupu '+normalizedFirm+'.');return reference;
+   }
+   missing.push('Brak potwierdzonej ceny uchwytu '+size+' mm w cenniku '+normalizedFirm+'.');return null;
+  }
   const items=order.pozycje||[];if(!items.length)missing.push('Brak zapisanych wymiarów moskitiery.');
   for(const p of items){
    if(p.isDrzwi){missing.push('Drzwi wymagają osobnych zasad zużycia materiału.');continue;}
@@ -307,8 +317,8 @@
    const mesh=meshCut(w,h,rules);if(mesh)add('Siatka '+(p.kolorSiatki||'—')+' · powierzchnia ramki +10%',mesh.areaM2*qty,'m²',rate('parts','mesh'));else missing.push('Brak wymiarów siatki.');
    add('Uszczelka · obwód + '+rules.gasketWaste*100+'%',perimeter*(1+rules.gasketWaste)*qty,'mb',rate('parts','gasket'));
    add('Narożniki',rules.cornersPerFrame*qty,'szt.',rate('parts','corner'));add('Uchwyt PCV',rules.pvcHandlesPerFrame*qty,'szt.',rate('parts','pvcHandle'));
-   const clip=Number(p.sourceSkokBlaszki??p.blaszRozmiar);if(!Number.isFinite(clip))warnings.push('Sprawdź skok uchwytów obrotowych; użyto stawki typowej.');else if(![0,5,7,9,15,18,20].includes(clip))warnings.push('Brak osobnej ceny uchwytu '+clip+' mm na fakturze; użyto stawki typowej.');
-   add('Uchwyty obrotowe'+(Number.isFinite(clip)?' '+clip+' mm':''),rules.rotaryPerFrame*qty,'szt.',rate('parts',clip===20?'rotary20':'rotaryStandard'));
+   const clip=Number(p.sourceSkokBlaszki??p.blaszRozmiar);if(!Number.isFinite(clip))warnings.push('Sprawdź skok uchwytów obrotowych; użyto stawki typowej.');else if([3,12].includes(clip))warnings.push('Uchwyt '+clip+' mm: użyto stawki typowej z faktury; ten skok występuje w grupie 0–18 mm w cenniku dostawcy.');
+   add('Uchwyty obrotowe'+(Number.isFinite(clip)?' '+clip+' mm':''),rules.rotaryPerFrame*qty,'szt.',Number.isFinite(clip)?rotaryRate(clip):rate('parts','rotaryStandard'));
    add('Wkręty',rules.screwsPerFrame*qty,'szt.',rate('parts','screw'));
    if(p.poprzeczka){const length=Number(p.poprzeczkaDlugoscCm);if(!(length>0))missing.push('Podaj rzeczywistą długość cięcia poprzeczki.');else add('Poprzeczka',length/100*(1+rules.profileWaste)*qty,'mb',rate('parts',/bia|braz|antracyt|czarn/.test(fold(p.kolorRamki))?'crossbarPlain':'crossbarWood'));add('Łączniki poprzeczki',2*qty,'szt.',rate('parts','crossbarConnector'));}
    for(let i=0;i<qty;i++)frames.push(Math.max(a,b));
@@ -356,15 +366,16 @@
   const saleGross=p.saleGross===null||p.saleGross===undefined||p.saleGross===''?null:Number(p.saleGross),vat=catalog?.rules.salesVat??23,saleNet=saleGross===null||!Number.isFinite(saleGross)||p.currency&&p.currency!=='PLN'?null:saleGross/(1+vat/100);
   const count=p.purchase&&root.MSHOrderProducts.quantityCheck(p.purchase,p.order);
   const appliedFee=effectiveOrderFee(fee,saleNet);
+  const isEstimate=appliedFee?.estimated||cost?.warnings?.length>0;
   const result=materialContribution(cost,saleNet,appliedFee,p.mixed||count&&!count.matches);
-  return h('details',{onToggle:e=>setOpened(e.currentTarget.open),style:{margin:'8px 12px 12px',padding:10,border:'1px solid #34533f',borderRadius:7,background:'#0b1b12'}},h('summary',{style:{cursor:'pointer',color:'#b5dcc3'}},'💰 '+(count?.purchased!==null&&count?.purchased!==undefined?count.purchased+(count.ddz?' szt. kupionych':' jedn. kupionych')+' · '+count.manufactured+' szt. w wycenie · ':'')+(result!==null?(appliedFee?.estimated?'Szacunkowo pozostaje: ':'Pozostaje: ')+money(result)+' netto':'Rentowność')+' · materiały: '+(cost?.complete?money(cost.knownSubtotal)+' netto':error||(!catalog?'wczytuję':'dane do uzupełnienia'))),
+  return h('details',{onToggle:e=>setOpened(e.currentTarget.open),style:{margin:'8px 12px 12px',padding:10,border:'1px solid #34533f',borderRadius:7,background:'#0b1b12'}},h('summary',{style:{cursor:'pointer',color:'#b5dcc3'}},'💰 '+(count?.purchased!==null&&count?.purchased!==undefined?count.purchased+(count.ddz?' szt. kupionych':' jedn. kupionych')+' · '+count.manufactured+' szt. w wycenie · ':'')+(result!==null?(isEstimate?'Szacunkowo pozostaje: ':'Pozostaje: ')+money(result)+' netto':'Rentowność')+' · materiały: '+(cost?.complete?money(cost.knownSubtotal)+' netto':error||(!catalog?'wczytuję':'dane do uzupełnienia'))),
    error&&h('p',null,error),!catalog&&h('p',null,'Cennik materiałów jest dostępny w zakładce Marża. Niepełne dane nie są traktowane jako zerowy koszt.'),
    count&&h('p',{style:{color:count.matches?'#b5dcc3':'#ffd391'}},'Kupione w Allegro: '+(count.purchased??'brak liczby')+(count.ddz?' szt. · DDZ':' jedn. oferty')+' · w wycenie: '+count.manufactured+' szt.'),
    count&&!count.matches&&h('p',{role:'alert',style:{color:'#ffd391'}},'Liczba sztuk w zleceniu różni się od zakupu. Sprawdź ilość w zleceniu — wynik rentowności wstrzymany.'),
    catalog&&h('div',null,
     h('label',null,'Cennik zakupu ',h('select',{value:firm||'',onChange:e=>update('firm',e.target.value)},h('option',{value:''},'Wybierz'),h('option',{value:'AR'},'ARLIS'),h('option',{value:'F'},'FAVOUR'))),
     firm!=='AR'&&h('label',{style:{display:'block'}},h('input',{type:'checkbox',checked:extra.shared===true,onChange:e=>update('shared',e.target.checked)}),' Brakujące stawki uzupełnij cenami ARLIS jako szacunek'),
-    ...cost.lines.map((l,i)=>h('div',{key:i,style:{display:'flex',gap:10,justifyContent:'space-between',padding:'4px 0',fontSize:12}},h('span',null,l.label+' · '+Number(l.quantity.toFixed(4))+' '+l.unit),h('span',{style:{whiteSpace:'nowrap'}},money(l.net)))),
+    ...cost.lines.map((l,i)=>h('div',{key:i,style:{display:'flex',gap:10,justifyContent:'space-between',padding:'4px 0',fontSize:12}},h('span',null,l.label+' · '+Number(l.quantity.toFixed(4))+' '+l.unit,h('small',{style:{display:'block',color:'#97afa1',marginTop:2}},Number(l.unitNet).toLocaleString('pl-PL',{maximumFractionDigits:4})+' zł netto/'+l.unit+' · '+(l.source||'źródło do uzupełnienia'))),h('span',{style:{whiteSpace:'nowrap'}},money(l.net)))),
     cost.missing.length>0&&h('p',{style:{color:'#ffd391'}},'Niepełna wycena: '+cost.missing.join(' ')),cost.warnings.length>0&&h('p',{style:{color:'#ffd391'}},cost.warnings.join(' ')),
     h('p',null,'Sprzedaż towaru netto: '+(saleNet===null?'brak ceny':money(saleNet))),
     appliedFee?.estimated&&h('p',{style:{color:'#ffd391'}},'Prowizja szacunkowa 11% od wartości towaru bez dostawy: '+money(appliedFee.net)+' netto. Założenie użytkownika; nie jest to opłata potwierdzona przez Allegro.'),
@@ -372,7 +383,7 @@
     p.account&&p.orderId&&h('button',{disabled:feeBusy,onClick:refreshFee},'Odśwież prowizję'),
     fee?.details?.length>0&&h('details',null,h('summary',null,'Składniki prowizji'),...fee.details.map((d,i)=>h('div',{key:i},d.name+': '+money(d.net)+' netto'))),
     p.mixed&&h('p',{style:{color:'#ffd391'}},'Zamówienie mieszane: brak kosztów pozostałych produktów. Wynik nie jest wyliczany.'),
-    result!==null?h('p',null,h('strong',{style:{color:result<0?'#ffb2a9':'#a7e2ba',fontSize:18}},(appliedFee?.estimated?'Szacunkowo pozostaje: ':'Pozostaje: ')+money(result)+' netto')):h('p',null,'Wynik pojawi się po uzupełnieniu materiałów, wartości sprzedaży i zgodnej liczby sztuk.'),
+    result!==null?h('p',null,h('strong',{style:{color:result<0?'#ffb2a9':'#a7e2ba',fontSize:18}},(isEstimate?'Szacunkowo pozostaje: ':'Pozostaje: ')+money(result)+' netto')):h('p',null,'Wynik pojawi się po uzupełnieniu materiałów, wartości sprzedaży i zgodnej liczby sztuk.'),
     h('p',{style:{fontSize:11,color:'#97afa1'}},'Sprzedaż towaru − materiały i opakowanie − prowizja rzeczywista lub szacunkowa11%. Bez dostawy i kompletacji, przed reklamą, podatkiem dochodowym i kosztami stałymi. Zapas: profile okienne i drzwiowe 6%, siatka 10% powierzchni.')));
  }
  Object.assign(api,{loadOrderFees,effectiveOrderFee,materialContribution,meshCut,mosquitoMaterialCost,loadMosquitoCatalog,MosquitoCostSettings,MosquitoOrderCost});
