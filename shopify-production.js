@@ -710,12 +710,13 @@
   }
   function lines(order){
     if(order.pozycje?.length)return order.pozycje.map(p=>({...p,title:title(p),quantity:Number(p.ilosc??p.quantity??1)}));
-    if(order.lineItems?.length)return order.lineItems.map(p=>({title:title(p),quantity:Number(p.quantity??1)}));
+    if(order.lineItems?.length)return order.lineItems.map(p=>({...p,title:title(p),quantity:Number(p.quantity??1)}));
     return [{title:order.offerNames||'',quantity:Number(order.totalQuantity??order.quantity??1)}];
   }
   function kind(text){
     const n=fold(text);
     if(/moskitier/.test(n)&&!/worecz|worek|siatka do|uszczelk|naroznik/.test(n))return 'mosquito';
+    if(/miekk\w*\s+szkl/.test(n))return 'pvc';
     if(!/mata|maty|podkladka/.test(n))return 'other';
     if(/prysznic|lazienk|wann|kapiel|masaz/.test(n))return 'shower';
     if(/\bpcv\b|\bpvc\b|polichlorek/.test(n))return 'pvc';
@@ -740,8 +741,41 @@
       }
       if(k==='mosquito')return count+' × '+r.title;
       if(k==='shower')return count+' '+showerCode(r.title);
+      if(k==='pvc'){
+        const code=softGlassCode(r);
+        return (count===1?'':count+'x ')+(code||'Miękkie szkło — '+r.title);
+      }
       return count+' × '+({pvc:'PCV',mat:'MATA'}[k]||'')+' '+details(r.title);
     }).join('; ');
+  }
+  function softGlassCode(line){
+    const text=title(line),variant=line.variantTitle||line.wariant||line.variant||'';
+    const selected=typeof variant==='string'&&variant!=='Default Title'?variant:'';
+    function finish(value){
+      const n=fold(value),clear=/bezbarwn|przezroczyst|transparent|\bclear\b/.test(n),dark=/ciemn|dymion|smok/.test(n),mat=/matow|\bmatt?\b/.test(n);
+      if(clear&&(dark||mat))return '';
+      return dark?'C':mat?'M':clear?'B':'';
+    }
+    function dimensions(value){
+      const n=fold(value).replace(/[×х*]/g,'x'),num='(\\d+(?:[.,]\\d+)?)',unit='(mm|cm|m)?';
+      if(/\d\s*(?:mm|cm|m)?\s*x\s*\d+(?:[.,]\d+)?\s*(?:mm|cm|m)?\s*x\s*\d/.test(n))return '';
+      const cm=(v,u)=>{const a=Number(v.replace(',','.'))*(u==='m'?100:u==='mm'?0.1:1);return a>0&&a<=1000?String(Number(a.toFixed(4))):'';};
+      const pairs=[...n.matchAll(new RegExp(num+'\\s*'+unit+'\\s*x\\s*'+num+'\\s*'+unit+'\\b','g'))].map(m=>[cm(m[1],m[2]||m[4]),cm(m[3],m[4]||m[2])]);
+      if(pairs.some(p=>!p[0]||!p[1]))return '';
+      const unique=[...new Set(pairs.map(p=>p.join('x')))];if(unique.length>1)return '';
+      const round=/okrag|\bkolo\b|\bkola\b|srednic|\bfi\s*\d|[ø⌀]/.test(n);
+      if(round){
+        if(pairs.length&&pairs[0][0]!==pairs[0][1])return '';
+        const diameter=n.match(new RegExp('(?:\\bfi|[ø⌀]|srednica|srednicy)\\s*[:=]?\\s*'+num+'\\s*'+unit+'\\b'));
+        if(diameter){const d=cm(diameter[1],diameter[2]);return d?'fi'+d:'';}
+        if(unique.length===1)return 'fi'+pairs[0][0];
+        const sizes=[...n.matchAll(new RegExp(num+'\\s*(cm|m)\\b','g'))].map(m=>cm(m[1],m[2]));
+        const values=[...new Set(sizes)];return values.length===1&&values[0]?'fi'+values[0]:'';
+      }
+      return unique[0]||'';
+    }
+    const type=finish(selected)||finish(text),size=dimensions(selected)||dimensions(text);
+    return type&&size?'MS.'+type+'.'+size:'';
   }
   function parcel(order){
     const rows=lines(order),kinds=rows.map(r=>kind(r.title)),only=k=>kinds.length&&kinds.every(x=>x===k);
@@ -772,5 +806,5 @@
     const parsed=rows.map(r=>{const p=parse(r.title);return p?{...p,ilosc:r.quantity}:null;});
     return parsed.every(Boolean)?parsed:[];
   }
-  root.MSHOrderProducts={title,lines,kind,showerCode,matDescription,parcel,quantityCheck,ddzPositions,frameQuantity:order=>{const q=quantityCheck(order);return q.ddz?q.purchased||1:1;},display:order=>lines(order).map(r=>r.quantity+' × '+r.title).join('\n')};
+  root.MSHOrderProducts={title,lines,kind,showerCode,softGlassCode,matDescription,parcel,quantityCheck,ddzPositions,frameQuantity:order=>{const q=quantityCheck(order);return q.ddz?q.purchased||1:1;},display:order=>lines(order).map(r=>r.quantity+' × '+r.title).join('\n')};
 })(typeof window!=='undefined'?window:globalThis);
