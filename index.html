@@ -3,20 +3,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>MSH — Mobile Sales Hub v20261208.271</title>
-<link rel="stylesheet" href="./mobile.css?v=20261208.271">
-<script src="./order-trash.js?v=20261208.271"></script>
-<script src="./shopify-production.js?v=20261208.271"></script>
-<script src="./carrier-tracking.js?v=20261208.271"></script>
-<script src="./monthly-documents.js?v=20261208.271"></script>
-<script src="./label-recipients.js?v=20261208.271"></script>
-<script src="./albama-fakturownia.js?v=20261208.271"></script>
-<script src="./main-fakturownia.js?v=20261208.271"></script>
+<title>MSH — Mobile Sales Hub v20261208.272</title>
+<link rel="stylesheet" href="./mobile.css?v=20261208.272">
+<script src="./order-trash.js?v=20261208.272"></script>
+<script src="./shopify-production.js?v=20261208.272"></script>
+<script src="./carrier-tracking.js?v=20261208.272"></script>
+<script src="./monthly-documents.js?v=20261208.272"></script>
+<script src="./label-recipients.js?v=20261208.272"></script>
+<script src="./albama-fakturownia.js?v=20261208.272"></script>
+<script src="./main-fakturownia.js?v=20261208.272"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="./gallery-messages.js?v=20261120-2"></script>
 <script>
-   window.__MOSK_VERSION='20261208.271';
+   window.__MOSK_VERSION='20261208.272';
   console.log('%cMSH v'+window.__MOSK_VERSION,'color:#7acf7a;font-weight:bold;font-size:14px');
 
   // Rejestracja Service Workera dla Web Push
@@ -3393,6 +3393,8 @@ function App() {
     const firstOffer = (imp.offerNames || "").split(", ")[0];
     let parsedPoz = parseDimsFromOfferName(firstOffer);
     let parsedPozycje = parsedPoz ? [parsedPoz] : null;
+    const ddzRows=window.MSHOrderProducts.ddzPositions(imp,parseDimsFromOfferName);
+    if(ddzRows.length)parsedPozycje=ddzRows;
     // Jeśli brak wymiarów w nazwie oferty — spróbuj z buyerMsg (wielopozycyjnie)
     if ((!parsedPozycje || parsedPozycje.length === 0) && imp.buyerMsg) {
       parsedPozycje = parseMultiDimsFromMsg(imp.buyerMsg);
@@ -3584,7 +3586,7 @@ function App() {
             body: JSON.stringify({
               msg: imp.buyerMsg,
               offerNames: imp.offerNames || '',
-              ilosc: 1
+              ilosc: window.MSHOrderProducts.quantityCheck(imp).purchased || 1
             })
           });
           const d = await r.json();
@@ -5205,7 +5207,9 @@ function App() {
     }
   }
   function buildShipmentDesc(imp, nrZlec) {
-    const MATA_REGEX = /mata|podkładka|ochronna/i;
+    const matDesc=window.MSHOrderProducts.matDescription(imp);
+    if(matDesc!==null)return matDesc;
+    const MATA_REGEX = /mata|podkładka/i;
     const isMata = MATA_REGEX.test(imp.offerNames || "");
     const offerLower = (imp.offerNames || "").toLowerCase();
     const duza = isMata && (offerLower.includes("205") || offerLower.includes("duż"));
@@ -5287,7 +5291,7 @@ function App() {
       return (nrZlec ? nrZlec + " " : "") + parts.join(" ");
     }
     if (kosmetykiDesc) return kosmetykiDesc;
-    return nrZlec || '';
+    return nrZlec || (window.MSHOrderProducts.lines(imp).some(r=>window.MSHOrderProducts.kind(r.title)==='mosquito')?'':window.MSHOrderProducts.display(imp));
   }
   async function openShipmentModal(imp) {
     // Znajdź powiązane zlecenie po allegroOrderId
@@ -5318,7 +5322,7 @@ function App() {
       } catch (e) {}
     }
     const MOSK_REGEX = /moskitiera\s*(okienna|drzwiowa|okna|drzwi|ramkowa|na okno|na drzwi)/i;
-    const MATA_REGEX = /mata|podkładka|ochronna/i;
+    const MATA_REGEX = /mata|podkładka/i;
     const isMata = MATA_REGEX.test(imp.offerNames || "");
     const isMoskitiera = (imp.offerNames || "").toLowerCase().includes("moskitiera");
     const offerLower = (imp.offerNames || "").toLowerCase();
@@ -5427,33 +5431,7 @@ function App() {
       }
       return skroty.join(', ');
     })();
-    let autoDesc = "";
-    if (isMata) {
-      // Zlicz osobno duże maty (BS) i małe (ss) — po nazwie każdej pozycji
-      let bsCount = 0,
-        ssCount = 0;
-      const pozycje = imp.pozycje || [];
-      if (pozycje.length > 0) {
-        pozycje.forEach(p => {
-          const n = (p.nazwa || p.name || "").toLowerCase();
-          const il = parseInt(p.ilosc) || 1;
-          if (n.includes("205") || n.includes("duż")) bsCount += il;else ssCount += il;
-        });
-      }
-      // Fallback gdy brak pozycji — użyj wykrytego rozmiaru z offerNames
-      if (bsCount === 0 && ssCount === 0) {
-        const totalIlosc = imp.pozycje && imp.pozycje.length > 0 ? imp.pozycje.reduce((a, p) => a + (parseInt(p.ilosc) || 1), 0) : 1;
-        if (duza) bsCount = totalIlosc;else ssCount = totalIlosc;
-      }
-      const parts = [];
-      if (bsCount > 0) parts.push(bsCount + " BS");
-      if (ssCount > 0) parts.push(ssCount + " ss");
-      autoDesc = (nrZlec ? nrZlec + " " : "") + parts.join(" ");
-    } else if (kosmetykiDesc) {
-      autoDesc = kosmetykiDesc;
-    } else if (nrZlec) {
-      autoDesc = nrZlec;
-    }
+    const autoDesc = buildShipmentDesc(imp,nrZlec);
     setShipmentDescription(autoDesc);
     if (isMoskitiera) setShipmentCustomSize({
       length: 150,
@@ -5503,6 +5481,8 @@ function App() {
       height: 15,
       weight: 5
     });
+    const matParcel=window.MSHOrderProducts.parcel(imp);
+    if(matParcel){setShipmentCustomSize(matParcel);setShipmentSize('custom');}
     if (!imp.allegroOrderId || imp.allegroOrderId.startsWith('manual_')) {
       setShipmentModal({
         imp,
@@ -5820,6 +5800,10 @@ function App() {
       imp,
       services
     } = shipmentModal;
+    const matParcel=window.MSHOrderProducts.parcel(imp);
+    if(matParcel&&['length','width','height','weight'].some(k=>!(Number(shipmentCustomSize?.[k])>0))){
+      setShipmentError('Podaj wymiary gotowej paczki i jej wagę. '+matParcel.note);return;
+    }
     setShipmentCreating(true);
     setShipmentError("");
     const service = services.find(s => s.id === shipmentServiceId) || services[0];
@@ -5939,7 +5923,7 @@ function App() {
     const manualPkg = {
       type: "PACKAGE",
       weight: {
-        value: usePresetSize ? sz.weight : shipmentCustomSize?.weight || 5,
+        value: matParcel ? Number(shipmentCustomSize.weight) : usePresetSize ? sz.weight : shipmentCustomSize?.weight || 5,
         unit: "KILOGRAMS"
       },
       length: {
@@ -9895,11 +9879,10 @@ function App() {
         style: {
           fontSize: 12,
           color: '#5a8a9a',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap'
+          whiteSpace: 'pre-wrap',
+          overflowWrap: 'anywhere'
         }
-      }, imp.offerNames || '—'), imp.buyerMsg && /*#__PURE__*/React.createElement("div", {
+      }, window.MSHOrderProducts.display(imp) || '—'), imp.buyerMsg && /*#__PURE__*/React.createElement("div", {
         onClick: () => toggleBox(imp.allegroOrderId, 'msg'),
         style: {
           fontSize: 10,
@@ -10763,7 +10746,7 @@ function App() {
           marginTop: 4,
           color: '#9a7a3a'
         }
-      }, imp.nabywcaUlica, " ", imp.nabywcaKod, " ", imp.nabywcaMiasto)), isMosk && React.createElement(window.MosquitoShopify.MosquitoOrderCost,{apiKey:getWorkerKey(),orderKey:"allegro_"+imp.kontoId+"_"+imp.allegroOrderId,account:imp.kontoId,orderId:imp._isManual?null:imp.allegroOrderId,order:{firma:_costFirm,pozycje:_costOrders.flatMap(o=>o.pozycje||[])},saleGross:imp._isManual&&!(imp.kwotaBrutto||imp.totalAmount)?null:(imp.kwotaBrutto??imp.totalAmount??null),deliveryGross:imp.deliveryCost||0,currency:imp.kwotaWaluta||"PLN",mixed:!!imp.pozycje?.some(x=>!window.MosquitoShopify.isMosquito({title:x.nazwa||""}))}));
+      }, imp.nabywcaUlica, " ", imp.nabywcaKod, " ", imp.nabywcaMiasto)), isMosk && React.createElement(window.MosquitoShopify.MosquitoOrderCost,{apiKey:getWorkerKey(),orderKey:"allegro_"+imp.kontoId+"_"+imp.allegroOrderId,account:imp.kontoId,orderId:imp._isManual?null:imp.allegroOrderId,purchase:imp,order:{firma:_costFirm,pozycje:_costOrders.filter(o=>!o._mergedInto).flatMap(o=>o.pozycje||[])},saleGross:imp._isManual&&!(imp.kwotaBrutto||imp.totalAmount)?null:(imp.kwotaBrutto??imp.totalAmount??null),deliveryGross:imp.deliveryCost||0,currency:imp.kwotaWaluta||"PLN",mixed:!!imp.pozycje?.some(x=>!window.MosquitoShopify.isMosquito({title:x.nazwa||""}))}));
     };
     return /*#__PURE__*/React.createElement("div", {className:'msh-orders'}, React.createElement(window.MosquitoUnified.Toolbar,{queue:unifiedQueue,trash:orderTrash,all:[...operationalImports,...reczneWRealizacji],shipments:allegroShipments,keyProvider:getWorkerKey,onForward:forwardUnifiedLabels,tracking:carrierTracking}), /*#__PURE__*/React.createElement("div", {
       className:'msh-order-filters',
@@ -13435,12 +13418,11 @@ function App() {
     }, /*#__PURE__*/React.createElement("div", {
       style: {
         color: "#5a8a9a",
-        overflow: "hidden",
-        textOverflow: "ellipsis",
-        whiteSpace: "nowrap",
+        whiteSpace: "pre-wrap",
+        overflowWrap: "anywhere",
         fontSize: 13
       }
-    }, imp.offerNames || "—"), imp.buyerMsg && /*#__PURE__*/React.createElement("div", {
+    }, window.MSHOrderProducts.display(imp) || "—"), imp.buyerMsg && /*#__PURE__*/React.createElement("div", {
       onClick: () => toggleBox(imp.allegroOrderId, 'msg'),
       style: {
         marginTop: 2,
@@ -14377,7 +14359,7 @@ function App() {
             body: JSON.stringify({
               msg,
               offerNames: imp.offerNames || "",
-              ilosc: 1
+              ilosc: window.MSHOrderProducts.quantityCheck(imp).purchased || 1
             })
           });
           const d = await r.json();
@@ -15287,7 +15269,7 @@ function App() {
       fontSize: 14,
       fontFamily: "monospace"
     }
-  })), (() => {
+  })), window.MSHOrderProducts.parcel(shipmentModal.imp)&&React.createElement('p',{style:{color:'#e4c487'}},window.MSHOrderProducts.parcel(shipmentModal.imp).note,React.createElement('label',{style:{display:'block',marginTop:8}},'Waga gotowej paczki (kg) ',React.createElement('input',{type:'number',min:0.01,step:0.01,value:shipmentCustomSize?.weight??'',onChange:e=>setShipmentCustomSize(prev=>({...prev,weight:e.target.value===''?'':Number(e.target.value)})),style:{width:100,fontSize:16}}))), (() => {
     const _svcName = (shipmentModal?.services?.find(s => s.id === shipmentServiceId)?.name || '').toLowerCase();
     const _isInPost = _svcName.includes('inpost') || _svcName.includes('paczkomat');
     if (_isInPost) return /*#__PURE__*/React.createElement("div", {
@@ -15397,7 +15379,7 @@ function App() {
         gap: 8,
         marginTop: 8
       }
-    }, [["Dług.", shipmentCustomSize?.length || 64, "length"], ["Szer.", shipmentCustomSize?.width || 38, "width"], ["Wys.", shipmentCustomSize?.height || 15, "height"], ["Waga kg", shipmentCustomSize?.weight || 5, "weight"]].map(([lbl, val, key]) => /*#__PURE__*/React.createElement("div", {
+    }, [["Dług.", shipmentCustomSize?.length ?? 64, "length"], ["Szer.", shipmentCustomSize?.width ?? 38, "width"], ["Wys.", shipmentCustomSize?.height ?? 15, "height"], ["Waga kg", shipmentCustomSize?.weight ?? 5, "weight"]].map(([lbl, val, key]) => /*#__PURE__*/React.createElement("div", {
       key: key
     }, /*#__PURE__*/React.createElement("div", {
       style: {
@@ -15411,7 +15393,7 @@ function App() {
       value: val,
       onChange: e => setShipmentCustomSize(prev => ({
         ...prev,
-        [key]: parseFloat(e.target.value) || 1
+        [key]: e.target.value === '' ? '' : parseFloat(e.target.value)
       })),
       style: {
         width: "100%",
@@ -23754,7 +23736,7 @@ function App() {
             body: JSON.stringify({
               msg,
               offerNames: imp.offerNames || "",
-              ilosc: 1
+              ilosc: window.MSHOrderProducts.quantityCheck(imp).purchased || 1
             })
           });
           const d = await r.json();

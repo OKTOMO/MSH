@@ -350,9 +350,12 @@
   function update(name,value){const next={...extra,[name]:value};setExtra(next);localStorage.setItem(storageKey,JSON.stringify(next));}
   const firm=extra.firm||(p.order?.firma==='A'?'AR':p.order?.firma),cost=catalog&&mosquitoMaterialCost(catalog,p.order||{}, {firm,allowSharedRates:extra.shared===true});
   const saleGross=p.saleGross===null||p.saleGross===undefined||p.saleGross===''?null:Number(p.saleGross),vat=catalog?.rules.salesVat??23,saleNet=saleGross===null||!Number.isFinite(saleGross)||p.currency&&p.currency!=='PLN'?null:saleGross/(1+vat/100);
-  const result=materialContribution(cost,saleNet,fee,p.mixed);
-  return h('details',{onToggle:e=>setOpened(e.currentTarget.open),style:{margin:'8px 12px 12px',padding:10,border:'1px solid #34533f',borderRadius:7,background:'#0b1b12'}},h('summary',{style:{cursor:'pointer',color:'#b5dcc3'}},'💰 '+(result!==null?'Pozostaje: '+money(result)+' netto':'Rentowność')+' · materiały: '+(cost?.complete?money(cost.knownSubtotal)+' netto':error||(!catalog?'wczytuję':'dane do uzupełnienia'))),
+  const count=p.purchase&&root.MSHOrderProducts.quantityCheck(p.purchase,p.order);
+  const result=materialContribution(cost,saleNet,fee,p.mixed||count&&!count.matches);
+  return h('details',{onToggle:e=>setOpened(e.currentTarget.open),style:{margin:'8px 12px 12px',padding:10,border:'1px solid #34533f',borderRadius:7,background:'#0b1b12'}},h('summary',{style:{cursor:'pointer',color:'#b5dcc3'}},'💰 '+(count?.purchased!==null&&count?.purchased!==undefined?count.purchased+' szt. kupionych · '+count.manufactured+' szt. w wycenie · ':'')+(result!==null?'Pozostaje: '+money(result)+' netto':'Rentowność')+' · materiały: '+(cost?.complete?money(cost.knownSubtotal)+' netto':error||(!catalog?'wczytuję':'dane do uzupełnienia'))),
    error&&h('p',null,error),!catalog&&h('p',null,'Cennik materiałów jest dostępny w zakładce Marża. Niepełne dane nie są traktowane jako zerowy koszt.'),
+   count&&h('p',{style:{color:count.matches?'#b5dcc3':'#ffd391'}},'Kupione w Allegro: '+(count.purchased??'brak liczby')+' szt.'+(count.ddz?' · DDZ':'')+' · w wycenie: '+count.manufactured+' szt.'),
+   count&&!count.matches&&h('p',{role:'alert',style:{color:'#ffd391'}},'Liczba sztuk w zleceniu różni się od zakupu. Sprawdź ilość w zleceniu — wynik rentowności wstrzymany.'),
    catalog&&h('div',null,
     h('label',null,'Cennik zakupu ',h('select',{value:firm||'',onChange:e=>update('firm',e.target.value)},h('option',{value:''},'Wybierz'),h('option',{value:'AR'},'ARLIS'),h('option',{value:'F'},'FAVOUR'))),
     firm!=='AR'&&h('label',{style:{display:'block'}},h('input',{type:'checkbox',checked:extra.shared===true,onChange:e=>update('shared',e.target.checked)}),' Brakujące stawki uzupełnij cenami ARLIS jako szacunek'),
@@ -688,4 +691,79 @@
         item._store!=='albama'&&h('iframe',{id:'shopify-store-frame',src:'./shopify-zamowienia.html?v=20261127-queue&store='+item._store+'&order='+encodeURIComponent(o.id)+'&work=1',title:'Obsługa '+sourceName(item)+' '+o.number,style:{width:'100%',height:'76vh',border:0,borderRadius:8,marginTop:10}})));
   }
   root.MosquitoUnified={STORES,sourceName,identity,normalize,matchesSource,pageRows,readInbox,readLabel,collectLabels,packingNote,useQueue,SourceBadge,LabelCheckbox,Toolbar,ShopRow,Pager,cosmeticCode,cosmeticLabel,apaczkaMissing,shouldStartProcessing,pendingInvoiceOrders,parcelReady,labelFileName,labelFileRefs,processingOrderIds};
+})(typeof window!=='undefined'?window:globalThis);
+
+// Allegro titles remain intact; packing codes never decide the product's identity.
+(function(root){
+  const fold=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
+  function title(p){
+    const name=p.nazwa||p.title||p.name||p.offer?.name||'';
+    const variant=p.variantTitle||p.wariant||p.variant||'';
+    const details=typeof variant==='string'&&variant!=='Default Title'?variant:'';
+    return [name,details&&!fold(name).includes(fold(details))?details:''].filter(Boolean).join(' · ');
+  }
+  function lines(order){
+    if(order.pozycje?.length)return order.pozycje.map(p=>({...p,title:title(p),quantity:Number(p.ilosc??p.quantity??1)}));
+    if(order.lineItems?.length)return order.lineItems.map(p=>({title:title(p),quantity:Number(p.quantity??1)}));
+    return [{title:order.offerNames||'',quantity:Number(order.totalQuantity??order.quantity??1)}];
+  }
+  function kind(text){
+    const n=fold(text);
+    if(/moskitier/.test(n)&&!/worecz|worek|siatka do|uszczelk|naroznik/.test(n))return 'mosquito';
+    if(!/mata|maty|podkladka/.test(n))return 'other';
+    if(/prysznic|lazienk|wann|kapiel|masaz/.test(n))return 'shower';
+    if(/\bpcv\b|\bpvc\b|polichlorek/.test(n))return 'pvc';
+    if(/poliweglan|\bpc\b|krzes|fotel/.test(n))return 'pc';
+    return 'mat';
+  }
+  function details(text){
+    const n=fold(text),size=text.match(/\d+(?:[.,]\d+)?\s*[x×]\s*\d+(?:[.,]\d+)?(?:\s*[x×]\s*\d+(?:[.,]\d+)?)?\s*(?:mm|cm|m)?/i)?.[0];
+    const thickness=text.match(/\d+(?:[.,]\d+)?\s*mm\b/i)?.[0];
+    const colors=text.match(/\b(?:bia[łl][a-ząćęłńóśźż]*|czarn[a-ząćęłńóśźż]*|szar[a-ząćęłńóśźż]*|grafit[a-ząćęłńóśźż]*|antracyt[a-ząćęłńóśźż]*|niebies[a-ząćęłńóśźż]*|granat[a-ząćęłńóśźż]*|zielon[a-ząćęłńóśźż]*|be[żz][a-ząćęłńóśźż]*|br[ąa]z[a-ząćęłńóśźż]*|r[oó][żz][a-ząćęłńóśźż]*|czerwon[a-ząćęłńóśźż]*|transparent[a-ząćęłńóśźż]*|przezroczyst[a-ząćęłńóśźż]*|turkus[a-ząćęłńóśźż]*|kremow[a-ząćęłńóśźż]*|fiolet[a-ząćęłńóśźż]*|[żz][oó][łl]t[a-ząćęłńóśźż]*)\b/gi)||[];
+    // Unknown colour/model is retained in the complete title, never silently dropped.
+    return size&&colors.length?[...new Set([size,thickness,...colors].filter(Boolean))].join(' '):text;
+  }
+  function matDescription(order){
+    const rows=lines(order);if(!rows.some(r=>['shower','pvc','pc','mat'].includes(kind(r.title))))return null;
+    return rows.map(r=>{
+      const k=kind(r.title),count=Number.isSafeInteger(r.quantity)&&r.quantity>0?r.quantity:'?';
+      if(k==='pc'){
+        const units=root.MosquitoShopify.matUnits(r);
+        if(units.unknown)return count+' × '+r.title;
+        return [units.small?units.small+' ss':'',units.large?units.large+' BS':''].filter(Boolean).join(' ');
+      }
+      if(k==='mosquito')return count+' × '+r.title;
+      if(k==='shower')return count+' '+showerCode(r.title);
+      return count+' × '+({pvc:'PCV',mat:'MATA'}[k]||'')+' '+details(r.title);
+    }).join('; ');
+  }
+  function parcel(order){
+    const rows=lines(order),kinds=rows.map(r=>kind(r.title)),only=k=>kinds.length&&kinds.every(x=>x===k);
+    if(only('shower'))return {length:50,width:8,height:8,weight:'',note:'Mata łazienkowa: kartonik około 50 × 8 × 8 cm. Sprawdź spakowane zamówienie i podaj wagę.'};
+    if(only('pvc'))return {length:110,width:10,height:10,weight:2,note:'PCV: dotychczasowy karton jak SS. Sprawdź wagę i wymiary gotowej paczki.'};
+    if(kinds.some(k=>['shower','pvc','mat'].includes(k)))return {length:'',width:'',height:'',weight:'',note:'Podaj wymiary i wagę całej paczki. Mat prysznicowych ani zamówienia mieszanego nie liczymy jak SS.'};
+    return null;
+  }
+  function quantityCheck(order,production){
+    const rows=lines(order).filter(r=>kind(r.title)==='mosquito');
+    const valid=rows.length&&rows.every(r=>Number.isSafeInteger(r.quantity)&&r.quantity>0);
+    const purchased=valid?rows.reduce((n,r)=>n+r.quantity,0):null;
+    const manufactured=(production?.pozycje||[]).reduce((n,p)=>n+Number(p.ilosc??1),0);
+    return {purchased,manufactured,matches:purchased===null||purchased===manufactured,ddz:rows.some(r=>/dopasuj|dotnij|\bddz\b/.test(fold(r.title)))};
+  }
+  function showerCode(text){
+    const n=fold(text),type=/masaz|\bmas\b/.test(n)?'MAS':/duz\w*\s+(?:dziur|otwor)|\bdd\b/.test(n)?'DD':/(?:drobn|mal)\w*\s+(?:dziur|otwor)|\bm\b/.test(n.replace(/\d+\s*m\b/g,''))?'M':'';
+    const colors=[[/szar/,'szar'],[/bial|biel/,'biel'],[/czarn/,'czar'],[/niebies/,'nieb'],[/bezow/,'bez'],[/zielon/,'ziel'],[/rozow/,'roz'],[/grafit/,'graf'],[/granat/,'gran'],[/turkus/,'turk'],[/braz/,'braz']];
+    const color=colors.find(([pattern])=>pattern.test(n))?.[1];
+    const size=text.match(/\d+(?:[.,]\d+)?\s*[x×]\s*\d+(?:[.,]\d+)?\s*(?:cm)?/i)?.[0];
+    return type&&color?type+'. '+color+(size?' '+size:''):'Mata łazienkowa — '+text;
+  }
+  function ddzPositions(order,parse){
+    if(!order.pozycje?.length)return [];
+    const rows=lines(order);
+    if(!rows.every(r=>kind(r.title)==='mosquito'&&/dopasuj|dotnij|\bddz\b/.test(fold(r.title))&&Number.isSafeInteger(r.quantity)&&r.quantity>0))return [];
+    const parsed=rows.map(r=>{const p=parse(r.title);return p?{...p,ilosc:r.quantity}:null;});
+    return parsed.every(Boolean)?parsed:[];
+  }
+  root.MSHOrderProducts={title,lines,kind,showerCode,matDescription,parcel,quantityCheck,ddzPositions,display:order=>lines(order).map(r=>r.quantity+' × '+r.title).join('\n')};
 })(typeof window!=='undefined'?window:globalThis);
