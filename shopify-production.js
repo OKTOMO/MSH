@@ -352,9 +352,9 @@
   const saleGross=p.saleGross===null||p.saleGross===undefined||p.saleGross===''?null:Number(p.saleGross),vat=catalog?.rules.salesVat??23,saleNet=saleGross===null||!Number.isFinite(saleGross)||p.currency&&p.currency!=='PLN'?null:saleGross/(1+vat/100);
   const count=p.purchase&&root.MSHOrderProducts.quantityCheck(p.purchase,p.order);
   const result=materialContribution(cost,saleNet,fee,p.mixed||count&&!count.matches);
-  return h('details',{onToggle:e=>setOpened(e.currentTarget.open),style:{margin:'8px 12px 12px',padding:10,border:'1px solid #34533f',borderRadius:7,background:'#0b1b12'}},h('summary',{style:{cursor:'pointer',color:'#b5dcc3'}},'💰 '+(count?.purchased!==null&&count?.purchased!==undefined?count.purchased+' szt. kupionych · '+count.manufactured+' szt. w wycenie · ':'')+(result!==null?'Pozostaje: '+money(result)+' netto':'Rentowność')+' · materiały: '+(cost?.complete?money(cost.knownSubtotal)+' netto':error||(!catalog?'wczytuję':'dane do uzupełnienia'))),
+  return h('details',{onToggle:e=>setOpened(e.currentTarget.open),style:{margin:'8px 12px 12px',padding:10,border:'1px solid #34533f',borderRadius:7,background:'#0b1b12'}},h('summary',{style:{cursor:'pointer',color:'#b5dcc3'}},'💰 '+(count?.purchased!==null&&count?.purchased!==undefined?count.purchased+(count.ddz?' szt. kupionych':' jedn. kupionych')+' · '+count.manufactured+' szt. w wycenie · ':'')+(result!==null?'Pozostaje: '+money(result)+' netto':'Rentowność')+' · materiały: '+(cost?.complete?money(cost.knownSubtotal)+' netto':error||(!catalog?'wczytuję':'dane do uzupełnienia'))),
    error&&h('p',null,error),!catalog&&h('p',null,'Cennik materiałów jest dostępny w zakładce Marża. Niepełne dane nie są traktowane jako zerowy koszt.'),
-   count&&h('p',{style:{color:count.matches?'#b5dcc3':'#ffd391'}},'Kupione w Allegro: '+(count.purchased??'brak liczby')+' szt.'+(count.ddz?' · DDZ':'')+' · w wycenie: '+count.manufactured+' szt.'),
+   count&&h('p',{style:{color:count.matches?'#b5dcc3':'#ffd391'}},'Kupione w Allegro: '+(count.purchased??'brak liczby')+(count.ddz?' szt. · DDZ':' jedn. oferty')+' · w wycenie: '+count.manufactured+' szt.'),
    count&&!count.matches&&h('p',{role:'alert',style:{color:'#ffd391'}},'Liczba sztuk w zleceniu różni się od zakupu. Sprawdź ilość w zleceniu — wynik rentowności wstrzymany.'),
    catalog&&h('div',null,
     h('label',null,'Cennik zakupu ',h('select',{value:firm||'',onChange:e=>update('firm',e.target.value)},h('option',{value:''},'Wybierz'),h('option',{value:'AR'},'ARLIS'),h('option',{value:'F'},'FAVOUR'))),
@@ -749,7 +749,8 @@
     const valid=rows.length&&rows.every(r=>Number.isSafeInteger(r.quantity)&&r.quantity>0);
     const purchased=valid?rows.reduce((n,r)=>n+r.quantity,0):null;
     const manufactured=(production?.pozycje||[]).reduce((n,p)=>n+Number(p.ilosc??1),0);
-    return {purchased,manufactured,matches:purchased===null||purchased===manufactured,ddz:rows.some(r=>/dopasuj|dotnij|\bddz\b/.test(fold(r.title)))};
+    const ddz=rows.length>0&&rows.every(r=>/dopasuj|dotnij|\bddz\b/.test(fold(r.title)));
+    return {purchased,manufactured,matches:!ddz||purchased===null||purchased===manufactured,ddz};
   }
   function showerCode(text){
     const n=fold(text),type=/masaz|\bmas\b/.test(n)?'MAS':/duz\w*\s+(?:dziur|otwor)|\bdd\b/.test(n)?'DD':/(?:drobn|mal)\w*\s+(?:dziur|otwor)|\bm\b/.test(n.replace(/\d+\s*m\b/g,''))?'M':'';
@@ -765,5 +766,5 @@
     const parsed=rows.map(r=>{const p=parse(r.title);return p?{...p,ilosc:r.quantity}:null;});
     return parsed.every(Boolean)?parsed:[];
   }
-  root.MSHOrderProducts={title,lines,kind,showerCode,matDescription,parcel,quantityCheck,ddzPositions,display:order=>lines(order).map(r=>r.quantity+' × '+r.title).join('\n')};
+  root.MSHOrderProducts={title,lines,kind,showerCode,matDescription,parcel,quantityCheck,ddzPositions,frameQuantity:order=>{const q=quantityCheck(order);return q.ddz?q.purchased||1:1;},display:order=>lines(order).map(r=>r.quantity+' × '+r.title).join('\n')};
 })(typeof window!=='undefined'?window:globalThis);

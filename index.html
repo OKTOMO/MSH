@@ -3,20 +3,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>MSH — Mobile Sales Hub v20261208.272</title>
-<link rel="stylesheet" href="./mobile.css?v=20261208.272">
-<script src="./order-trash.js?v=20261208.272"></script>
-<script src="./shopify-production.js?v=20261208.272"></script>
-<script src="./carrier-tracking.js?v=20261208.272"></script>
-<script src="./monthly-documents.js?v=20261208.272"></script>
-<script src="./label-recipients.js?v=20261208.272"></script>
-<script src="./albama-fakturownia.js?v=20261208.272"></script>
-<script src="./main-fakturownia.js?v=20261208.272"></script>
+<title>MSH — Mobile Sales Hub v20261208.273</title>
+<link rel="stylesheet" href="./mobile.css?v=20261208.273">
+<script src="./order-trash.js?v=20261208.273"></script>
+<script src="./shopify-production.js?v=20261208.273"></script>
+<script src="./carrier-tracking.js?v=20261208.273"></script>
+<script src="./monthly-documents.js?v=20261208.273"></script>
+<script src="./label-recipients.js?v=20261208.273"></script>
+<script src="./albama-fakturownia.js?v=20261208.273"></script>
+<script src="./main-fakturownia.js?v=20261208.273"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="./gallery-messages.js?v=20261120-2"></script>
 <script>
-   window.__MOSK_VERSION='20261208.272';
+   window.__MOSK_VERSION='20261208.273';
   console.log('%cMSH v'+window.__MOSK_VERSION,'color:#7acf7a;font-weight:bold;font-size:14px');
 
   // Rejestracja Service Workera dla Web Push
@@ -3586,7 +3586,7 @@ function App() {
             body: JSON.stringify({
               msg: imp.buyerMsg,
               offerNames: imp.offerNames || '',
-              ilosc: window.MSHOrderProducts.quantityCheck(imp).purchased || 1
+              ilosc: window.MSHOrderProducts.frameQuantity(imp)
             })
           });
           const d = await r.json();
@@ -3678,7 +3678,9 @@ function App() {
   function sprawdzJednostki(imp) {
     // Zwraca null (OK), 'yellow' lub 'red' + komunikat
     const msg = (imp.buyerMsg || '').toLowerCase();
-    const qty = parseInt(imp.quantity) || 1;
+    const bought=window.MSHOrderProducts.quantityCheck(imp);
+    if(bought.ddz)return null;
+    const qty = bought.purchased || parseInt(imp.totalQuantity ?? imp.quantity) || 1;
     const price = parseFloat(imp.totalAmount || 0) / qty;
     // Alert: cena za jednostkę < 5 zł (klient myśli że to cena za całość)
     if (price > 0 && price < 5) return {
@@ -9939,6 +9941,7 @@ function App() {
         if (!isMoskitiera) return null;
         const jedn = imp.pozycje.reduce((s, p) => s + parseFloat(p.cenaNetto || 0) * 1.23 * (parseInt(p.ilosc) || 1), 0);
         const szt = imp.pozycje.reduce((s, p) => s + (parseInt(p.ilosc) || 1), 0);
+        if(window.MSHOrderProducts.quantityCheck(imp).ddz)return null;
         const ile3 = Math.round(jedn / 3);
         if (ile3 <= 0) return null;
         // Policz ile jednostek POWINNO wyjść z realnych wymiarów podanych przez klienta w wiadomości —
@@ -14359,7 +14362,7 @@ function App() {
             body: JSON.stringify({
               msg,
               offerNames: imp.offerNames || "",
-              ilosc: window.MSHOrderProducts.quantityCheck(imp).purchased || 1
+              ilosc: window.MSHOrderProducts.frameQuantity(imp)
             })
           });
           const d = await r.json();
@@ -23736,7 +23739,7 @@ function App() {
             body: JSON.stringify({
               msg,
               offerNames: imp.offerNames || "",
-              ilosc: window.MSHOrderProducts.quantityCheck(imp).purchased || 1
+              ilosc: window.MSHOrderProducts.frameQuantity(imp)
             })
           });
           const d = await r.json();
