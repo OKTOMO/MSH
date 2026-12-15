@@ -1,5 +1,5 @@
 (function(root){'use strict';
- const cosmetic=/olej(?:ek|ki)\b|pomad|szampon|odżyw|odzyw|balsam|mgiełk|mgielk|tattoo|tatuaż|tatuaz|krem|pre.?styl|perfum|dezodorant|(?:żel|zel|pasta|wosk|peeling).*(?:włos|wlos|brod|twarz|ciał|cial)/iu;
+ const cosmetic=/zestaw.*(?:włos|wlos|brod)|olej(?:ek|ki)\b|pomad|szampon|odżyw|odzyw|balsam|mgiełk|mgielk|tattoo|tatuaż|tatuaz|krem|pre.?styl|perfum|dezodorant|(?:żel|zel|pasta|wosk|peeling).*(?:włos|wlos|brod|twarz|ciał|cial)/iu;
  function names(item){
   if(item?._shopifyOrder?.items?.length)return item._shopifyOrder.items.map(p=>p.title||'');
   if(item?.offerNames)return String(item.offerNames).split(/,\s+/);
@@ -22,3 +22,4 @@
  root.MSHLabelRecipients={kind,select,preview};
  if(typeof module!=='undefined')module.exports=root.MSHLabelRecipients;
 })(typeof window==='object'?window:globalThis);
+
