@@ -3,22 +3,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>MSH — Mobile Sales Hub v20261221.278</title>
-<link rel="stylesheet" href="./mobile.css?v=20261221.278">
-<script src="./order-trash.js?v=20261221.278"></script>
-<script src="./shopify-production.js?v=20261221.278"></script>
-<script src="./carrier-tracking.js?v=20261221.278"></script>
-<script src="./monthly-documents.js?v=20261221.278"></script>
-<script src="./label-recipients.js?v=20261221.278"></script>
-<script src="./offer-core.js?v=20261221.278"></script>
-<script src="./allegro-offers.js?v=20261221.278"></script>
-<script src="./albama-fakturownia.js?v=20261221.278"></script>
-<script src="./main-fakturownia.js?v=20261221.278"></script>
+<title>MSH — Mobile Sales Hub v20261221.279</title>
+<link rel="stylesheet" href="./mobile.css?v=20261221.279">
+<script src="./order-trash.js?v=20261221.279"></script>
+<script src="./shopify-production.js?v=20261221.279"></script>
+<script src="./carrier-tracking.js?v=20261221.279"></script>
+<script src="./monthly-documents.js?v=20261221.279"></script>
+<script src="./label-recipients.js?v=20261221.279"></script>
+<script src="./offer-core.js?v=20261221.279"></script>
+<script src="./allegro-offers.js?v=20261221.279"></script>
+<script src="./offer-workbench.js?v=20261221.279"></script>
+<script src="./albama-fakturownia.js?v=20261221.279"></script>
+<script src="./main-fakturownia.js?v=20261221.279"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="./gallery-messages.js?v=20261120-2"></script>
 <script>
-   window.__MOSK_VERSION='20261221.278';
+   window.__MOSK_VERSION='20261221.279';
   console.log('%cMSH v'+window.__MOSK_VERSION,'color:#7acf7a;font-weight:bold;font-size:14px');
 
   // Rejestracja Service Workera dla Web Push
@@ -5520,6 +5521,7 @@ function App() {
         const matched = svcs.find(s => s.id === methodId) || svcs[0];
         console.log("deliveryMethodId:", imp.deliveryMethodId, "→", matched?.name);
         setShipmentServiceId(matched.id || "");
+        if(isInpostLocker(matched,imp))setShipmentSize("A");
       }
     } catch (e) {
       setShipmentError("❌ " + e.message);
@@ -5798,6 +5800,11 @@ function App() {
     }
     setPickupLoading(false);
   }
+  function isInpostLocker(service,imp){
+    const name=String(service?.name||'').toLowerCase(), carrier=String(service?.carrierId||'').toLowerCase();
+    return /paczkomat/.test(name)||(/inpost/.test(name+' '+carrier)&&(/automat|locker/.test(name)||!!imp?.pickupPointId)&&!/kurier|courier/.test(name));
+  }
+  function lockerSelected(){return isInpostLocker(shipmentModal?.services?.find(s=>s.id===shipmentServiceId),shipmentModal?.imp);}
   async function createShipment() {
     if (!shipmentModal) return;
     const {
@@ -5805,7 +5812,9 @@ function App() {
       services
     } = shipmentModal;
     const matParcel=window.MSHOrderProducts.parcel(imp);
-    if(matParcel&&['length','width','height','weight'].some(k=>!(Number(shipmentCustomSize?.[k])>0))){
+    const locker=isInpostLocker(services.find(s=>s.id===shipmentServiceId)||services[0],imp);
+    if(locker&&!['A','B','C'].includes(shipmentSize)){setShipmentError('Wybierz gabaryt A, B lub C.');return;}
+    if(!locker&&matParcel&&['length','width','height','weight'].some(k=>!(Number(shipmentCustomSize?.[k])>0))){
       setShipmentError('Podaj wymiary gotowej paczki i jej wagę. '+matParcel.note);return;
     }
     setShipmentCreating(true);
@@ -5917,7 +5926,7 @@ function App() {
         }
       }
     }
-    const usePresetSize = (isInPost || isDHLAutomat || isORLEN) && shipmentSize !== "custom";
+    const usePresetSize = (locker || isDHLAutomat || isORLEN) && shipmentSize !== "custom";
     const sz = activeSizes[shipmentSize] || activeSizes["A"];
     // Dla zagranicznych automatów z custom — ogranicz wymiary do limitu-1
     const clampCustom = (val, max) => Math.min(parseFloat(val) || 64, max - 1);
@@ -5927,7 +5936,7 @@ function App() {
     const manualPkg = {
       type: "PACKAGE",
       weight: {
-        value: matParcel ? Number(shipmentCustomSize.weight) : usePresetSize ? sz.weight : shipmentCustomSize?.weight || 5,
+        value: usePresetSize ? sz.weight : matParcel ? Number(shipmentCustomSize.weight) : shipmentCustomSize?.weight || 5,
         unit: "KILOGRAMS"
       },
       length: {
@@ -5957,7 +5966,7 @@ function App() {
         unit: 'CENTIMETER'
       }
     })) : autoPkgs;
-    const packages = clampedAutoPkgs.length > 0 && shipmentSize !== 'custom' ? clampedAutoPkgs : [manualPkg];
+    const packages = !locker && clampedAutoPkgs.length > 0 && shipmentSize !== 'custom' ? clampedAutoPkgs : [manualPkg];
     // DPD AD i podobne usługi mają limit 1 paczki — scal wszystkie w jedną
     const isDPD_AD = service?.name?.includes('AD') || service?.carrierId?.includes('DPD');
     const finalPackages = packages.length > 1 && isDPD_AD ? [{
@@ -15187,7 +15196,7 @@ function App() {
     }
   }, "Usługa dostawy:"), /*#__PURE__*/React.createElement("select", {
     value: shipmentServiceId,
-    onChange: e => setShipmentServiceId(e.target.value),
+    onChange: e => {const next=shipmentModal.services.find(s=>s.id===e.target.value);setShipmentServiceId(e.target.value);setShipmentSize(isInpostLocker(next,shipmentModal.imp)?"A":"custom");},
     style: {
       width: "100%",
       background: "#0e1a0e",
@@ -15274,9 +15283,9 @@ function App() {
       fontSize: 14,
       fontFamily: "monospace"
     }
-  })), window.MSHOrderProducts.parcel(shipmentModal.imp)&&React.createElement('p',{style:{color:'#e4c487'}},window.MSHOrderProducts.parcel(shipmentModal.imp).note,React.createElement('label',{style:{display:'block',marginTop:8}},'Waga gotowej paczki (kg) ',React.createElement('input',{type:'number',min:0.01,step:0.01,value:shipmentCustomSize?.weight??'',onChange:e=>setShipmentCustomSize(prev=>({...prev,weight:e.target.value===''?'':Number(e.target.value)})),style:{width:100,fontSize:16}}))), (() => {
+  })), !lockerSelected()&&window.MSHOrderProducts.parcel(shipmentModal.imp)&&React.createElement('p',{style:{color:'#e4c487'}},window.MSHOrderProducts.parcel(shipmentModal.imp).note,React.createElement('label',{style:{display:'block',marginTop:8}},'Waga gotowej paczki (kg) ',React.createElement('input',{type:'number',min:0.01,step:0.01,value:shipmentCustomSize?.weight??'',onChange:e=>setShipmentCustomSize(prev=>({...prev,weight:e.target.value===''?'':Number(e.target.value)})),style:{width:100,fontSize:16}}))), (() => {
     const _svcName = (shipmentModal?.services?.find(s => s.id === shipmentServiceId)?.name || '').toLowerCase();
-    const _isInPost = _svcName.includes('inpost') || _svcName.includes('paczkomat');
+    const _isInPost = lockerSelected();
     if (_isInPost) return /*#__PURE__*/React.createElement("div", {
       style: {
         marginBottom: 16
@@ -20659,6 +20668,7 @@ function App() {
       padding: '20px 0'
     }
   }, "🔜 Wystawianie nowych produktów na Allegro — wkrótce"),
+  window.MSHOfferWorkbench&&React.createElement(window.MSHOfferWorkbench.Panel),
   React.createElement("div",{id:"msh-offers-panel"},window.MSHOffers&&React.createElement(window.MSHOffers.Panel,{keyProvider:getWorkerKey})),
   /*#__PURE__*/React.createElement("div", {style:{marginTop:16,borderTop:'1px solid #1a3a1a',paddingTop:16}},
     /*#__PURE__*/React.createElement("div", {style:{fontWeight:700,fontSize:14,color:'#7acfdf',marginBottom:12}}, "✏️ Edycja opisów ofert Allegro"),
@@ -25407,7 +25417,7 @@ function App() {
     }
   }, "Usługa dostawy:"), /*#__PURE__*/React.createElement("select", {
     value: shipmentServiceId,
-    onChange: e => setShipmentServiceId(e.target.value),
+    onChange: e => {const next=shipmentModal.services.find(s=>s.id===e.target.value);setShipmentServiceId(e.target.value);setShipmentSize(isInpostLocker(next,shipmentModal.imp)?"A":"custom");},
     style: {
       width: "100%",
       background: "#0e1a0e",
@@ -25487,7 +25497,7 @@ function App() {
     const desc = (shipmentDescription || '').toLowerCase();
     const isMata = desc.includes(' ss') || desc.includes(' bs') || /^\d+\s*(ss|bs)/.test(desc);
     const isMosk = (shipmentModal?.imp?.offerNames || '').toLowerCase().includes('moskitiera');
-    const sizes = isMata || isMosk ? ["custom"] : ["A", "B", "C", "custom"];
+    const sizes = lockerSelected() ? ["A","B","C"] : isMata || isMosk ? ["custom"] : ["A", "B", "C", "custom"];
     return sizes.map(sz => /*#__PURE__*/React.createElement("button", {
       key: sz,
       onClick: () => setShipmentSize(sz),
@@ -25501,7 +25511,7 @@ function App() {
         color: "#9fcf9f"
       }
     }, sz === "custom" ? "Własny" : sz));
-  })()), shipmentSize === "custom" && /*#__PURE__*/React.createElement("div", {
+  })()), !lockerSelected() && shipmentSize === "custom" && /*#__PURE__*/React.createElement("div", {
     style: {
       display: "grid",
       gridTemplateColumns: "1fr 1fr",
@@ -25614,7 +25624,7 @@ function App() {
         // Wymiary paczki
         const SIZES_DEF = { A:{length:64,width:38,height:8,weight:5}, B:{length:64,width:38,height:19,weight:5}, C:{length:64,width:38,height:41,weight:5} };
         const szDef = SIZES_DEF[ep.size] || SIZES_DEF['A'];
-        const pkgDims = ep.size === 'custom'
+        const pkgDims = ep.size === 'custom'&&!lockerSelected()
           ? { weight:{value:ep.customSize.weight||5,unit:'KILOGRAMS'}, length:{value:ep.customSize.length||64,unit:'CENTIMETER'}, width:{value:ep.customSize.width||38,unit:'CENTIMETER'}, height:{value:ep.customSize.height||10,unit:'CENTIMETER'} }
           : { weight:{value:szDef.weight,unit:'KILOGRAMS'}, length:{value:szDef.length,unit:'CENTIMETER'}, width:{value:szDef.width,unit:'CENTIMETER'}, height:{value:szDef.height,unit:'CENTIMETER'} };
         // Receiver — rozdziel ulicę i numer
@@ -25764,7 +25774,7 @@ function App() {
       fontSize: 11,
       gridColumn: '1/-1'
     }
-  }), ep.size === 'custom' && ['length', 'width', 'height', 'weight'].map(f => /*#__PURE__*/React.createElement("div", {
+  }), lockerSelected()&&React.createElement('select',{value:ep.size==='custom'?'A':ep.size,disabled:!!ep.shipmentId,onChange:e=>setExtraParcels(prev=>prev.map((p,i)=>i===ei?{...p,size:e.target.value}:p))},['A','B','C'].map(s=>React.createElement('option',{key:s,value:s},s))), !lockerSelected()&&ep.size === 'custom' && ['length', 'width', 'height', 'weight'].map(f => /*#__PURE__*/React.createElement("div", {
     key: f,
     style: {
       display: 'flex',
@@ -25800,7 +25810,7 @@ function App() {
     onClick: () => setExtraParcels(prev => [...prev, {
       shipmentId: null,
       description: shipmentDescription,
-      size: 'custom',
+      size: lockerSelected()?'A':'custom',
       customSize: {
         ...shipmentCustomSize
       }

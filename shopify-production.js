@@ -735,6 +735,7 @@
   function kind(text){
     const n=fold(text);
     if(/moskitier/.test(n)&&!/worecz|worek|siatka do|uszczelk|naroznik/.test(n))return 'mosquito';
+    if(/\b(?:mata|maty|podkladka)\b/.test(n)&&/poliwegl|polycarb|policarbon|\bpc\b|\bnie\s+pcv\b/.test(n)&&!/prysznic|lazienk|wann|kapiel|masaz/.test(n))return 'pc';
     if(/miekk\w*\s+szkl/.test(n))return 'pvc';
     if(!/mata|maty|podkladka/.test(n))return 'other';
     if(/prysznic|lazienk|wann|kapiel|masaz/.test(n))return 'shower';
@@ -755,7 +756,7 @@
       const k=kind(r.title),count=Number.isSafeInteger(r.quantity)&&r.quantity>0?r.quantity:'?';
       if(k==='pc'){
         const units=root.MosquitoShopify.matUnits(r);
-        if(units.unknown)return count+' × '+r.title;
+        if(units.unknown){const n=fold(r.title);if(count!=='?'&&/zestaw/.test(n)&&/125\s*[x×]\s*102\s*\+\s*205\s*[x×]\s*125/.test(n)&&/duza/.test(n)&&/mala/.test(n))return count+' ss '+count+' BS';return count+' × '+r.title;}
         return [units.small?units.small+' ss':'',units.large?units.large+' BS':''].filter(Boolean).join(' ');
       }
       if(k==='mosquito')return count+' × '+r.title;
