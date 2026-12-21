@@ -65,7 +65,7 @@
     if(!/\bmat(?:a|y|e|)\b|podkladk/.test(title))return {small:0,large:0,unknown:0,isMat:false};
     const pc=/poliwegl|polycarb|policarbon|\bpc\b/.test(title);
     const knownDimensions=/(?:125\s*[x×*]\s*(?:102|100|205)|(?:102|100|205)\s*[x×*]\s*125)/.test(title);
-    if(!pc&&(/wanny|wanna|prysznic|lazienk|piankow|masaz|silikon|gumow|filcow/.test(title)||!knownDimensions&&!/ochronn.*(?:fotel|krzesl|podlog)|(?:fotel|krzesl|podlog).*ochronn/.test(title)))return {small:0,large:0,unknown:0,isMat:false};
+    if(!pc&&(/wanny|wanna|prysznic|lazienk|piank|masaz|silikon|gumow|filcow/.test(title)||!knownDimensions&&!/ochronn.*(?:fotel|krzesl|podlog)|(?:fotel|krzesl|podlog).*ochronn/.test(title)))return {small:0,large:0,unknown:0,isMat:false};
     const qty=Number(item.quantity??item.ilosc??1);
     if(!Number.isInteger(qty)||qty<=0)return {small:0,large:0,unknown:1,isMat:true};
     // Allegro product bundles keep a singular offer name and quantity=number of sets.
@@ -74,6 +74,17 @@
     const bundleUnits=smallBundleUnits[String(item.offerId??item.offer?.id??'')];
     if(bundleUnits)return {small:bundleUnits*qty,large:0,unknown:0,isMat:true};
     const parse=n=>{
+      // Recognize an explicit composition, not a list of alternative sizes.
+      const dimS='(?:125\\s*[x×*]\\s*(?:102|100)|(?:102|100)\\s*[x×*]\\s*125)',dimL='(?:205\\s*[x×*]\\s*125|125\\s*[x×*]\\s*205)';
+      const atom='(?:'+dimS+'|'+dimL+'|\\bss\\b|\\bbs\\b)(?:\\s*cm\\b)?';
+      const chains=[...n.matchAll(new RegExp('(?<![\\d\\w])'+atom+'(?:\\s*\\+\\s*'+atom+')+(?![\\d\\w])','g'))];
+      if(chains.length){
+        if(chains.length!==1||/\b(?:lub|albo)\b/.test(n))return null;
+        const parts=chains[0][0].split('+'),small=parts.filter(p=>new RegExp(dimS+'|\\bss\\b').test(p)).length;
+        const remaining=n.replace(chains[0][0],' ');
+        if(/\b\d+\s*(?:szt\b|x\b|maty\b)/.test(remaining))return null;
+        return {small,large:parts.length-small};
+      }
       const countText=n.replace(/(?<!\d)(?:125\s*[x×*]\s*(?:102|100|205)|(?:102|100|205)\s*[x×*]\s*125)(?!\d)/g,' ').replace(/\bcm\b/g,' ');
       const count=word=>{const a=countText.match(new RegExp('(\\d+)\\s*(?:x\\s*)?(?:szt\\.?\\s*)?'+word)),b=countText.match(new RegExp(word+'\\s*(?:x\\s*)?(\\d+)\\s*(?:szt|mat)'));return a?Number(a[1]):b?Number(b[1]):0};
       const small=count('mal(?:e|a|ych)'),large=count('duz(?:e|a|ych)');
@@ -781,7 +792,7 @@
       }
       if(k==='mosquito')return count+' × '+r.title;
       if(k==='shower')return count+' '+showerCode(r.title);
-      if(k==='mat'&&/piankow/.test(fold(r.title))){
+      if(k==='mat'&&/\bpiank\w*/.test(fold(r.title))){
         const n=fold(r.title),pack=n.match(/\b(\d+)\s*szt\w*\b/),units=pack?Number(pack[1]):1;
         const color=matColor(n);
         if(count!=='?'&&color&&Number.isInteger(units)&&units>0)return (count*units)+' MP. '+color;
