@@ -724,12 +724,20 @@
   function Toolbar({queue,trash,all,shipments,keyProvider,onForward,tracking}){
     const R=root.React,h=R.createElement,[busy,setBusy]=R.useState(false),[message,setMessage]=R.useState(''),[expanded,setExpanded]=R.useState(false);
     async function labels(forward){setBusy(true);setMessage('Pobieram etykiety…');try{const files=await collectLabels(queue.selection,all,shipments,keyProvider());const selected=all.filter(item=>queue.selection.includes(identity(item)));if(forward)onForward(files,packingNote(selected),labelFileRefs(selected),selected);else files.forEach(download);setMessage('Pobrano '+files.length+' etykiet.');}catch(e){setMessage(e.message);}finally{setBusy(false);}}
-    return h('section',{'aria-label':'Wspólna obsługa zamówień',className:'msh-sync-panel','data-expanded':expanded,style:{padding:14,background:'#0e1b2a',border:'1px solid #284159',borderRadius:10,marginBottom:12}},
-      h('button',{className:'msh-sync-toggle','aria-expanded':expanded,onClick:()=>setExpanded(v=>!v)},'⚙ Synchronizacja i narzędzia '+(expanded?'▴':'▾')),
-      h('strong',null,'Jedna kolejka: Allegro + sklepy'),h('p',{style:{fontSize:12,color:'#a3bccd',margin:'7px 0'}},'A = Allegro · S = sklep. Zakładki sklepów zachowują archiwum. Status realizacji jest wspólny, dane sklepu pokazują stan z importu.'),
-      h('div',{style:{display:'flex',gap:7,flexWrap:'wrap'}},...Object.entries(STORES).map(([s,c])=>{const info=queue.sources[s];return h('span',{key:s,style:{...ui,cursor:'default',fontSize:12,color:info?.ok===false?'#ffb99e':'#bddccf'}},'S · '+c.label+': '+(!info?'sprawdzam…':info.ok?info.count+' odebranych'+(!info.connected?' · import niepołączony':''):info.error+' · zachowano poprzednią listę'));})),
-      h('div',{className:queue.selection.length?'msh-batch-active':'',style:{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}},h('button',{style:ui,disabled:queue.loading,onClick:queue.refresh},queue.loading?'Pobieram sklepy…':'Odśwież sklepy'),h('span',{style:{alignSelf:'center'}},'Zaznaczone: '+queue.selection.length),h('button',{style:ui,disabled:busy||!queue.selection.length,onClick:()=>labels(false)},'Pobierz zaznaczone PDF'),h('button',{style:ui,disabled:busy||!queue.selection.length,onClick:()=>labels(true)},'Przekaż etykiety…'),h('button',{style:ui,disabled:busy||!queue.selection.length,onClick:queue.clear},'Odznacz zamówienia')),
-      h(root.MSHCarrierTracking.Panel,{tracking}),
+    const selected=queue.selection.length;
+    return h('section',{'aria-label':'Narzędzia zamówień',className:'msh-order-tools',style:{padding:'8px 10px',background:'#0e1b2a',border:'1px solid #284159',borderRadius:8,marginBottom:10}},
+      h('div',{style:{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}},
+        h('button',{style:ui,disabled:queue.loading,onClick:queue.refresh},queue.loading?'Pobieram sklepy…':'Odśwież sklepy'),
+        h('button',{type:'button',style:ui,'aria-expanded':expanded,onClick:()=>setExpanded(v=>!v)},(expanded?'▾ ':'▸ ')+'Status synchronizacji i nadań'),
+        tracking&&h('span',{style:{fontSize:12,color:'#a3bccd'}},'Do nadania: '+tracking.counts.waiting+' · Częściowo: '+tracking.counts.partial+' · Niepotwierdzone: '+tracking.counts.unknown)),
+      expanded&&h('div',{style:{marginTop:10}},
+        h('div',{style:{display:'flex',gap:7,flexWrap:'wrap'}},...Object.entries(STORES).map(([s,c])=>{const info=queue.sources[s];return h('span',{key:s,style:{...ui,cursor:'default',fontSize:12,color:info?.ok===false?'#ffb99e':'#bddccf'}},'S · '+c.label+': '+(!info?'sprawdzam…':info.ok?info.count+' odebranych'+(!info.connected?' · import niepołączony':''):info.error+' · zachowano poprzednią listę'));})),
+        h(root.MSHCarrierTracking.Panel,{tracking})),
+      selected>0&&h('div',{className:'msh-batch-active',style:{display:'flex',gap:8,flexWrap:'wrap',marginTop:8,alignItems:'center'}},
+        h('strong',null,'Zaznaczone: '+selected),
+        h('button',{style:ui,disabled:busy,onClick:()=>labels(false)},'Pobierz zaznaczone PDF'),
+        h('button',{style:ui,disabled:busy,onClick:()=>labels(true)},'Przekaż etykiety…'),
+        h('button',{style:ui,disabled:busy,onClick:queue.clear},'Odznacz zamówienia')),
       trash&&h(root.MSHOrderTrash.Controls,{trash,queue,all}),
       message&&h('p',{role:'status',style:{whiteSpace:'pre-wrap',color:'#ffe0a3',fontSize:13}},message));
   }

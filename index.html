@@ -3,23 +3,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>MSH — Mobile Sales Hub v20261221.283</title>
-<link rel="stylesheet" href="./mobile.css?v=20261221.283">
-<script src="./order-trash.js?v=20261221.283"></script>
-<script src="./shopify-production.js?v=20261221.283"></script>
-<script src="./carrier-tracking.js?v=20261221.283"></script>
-<script src="./monthly-documents.js?v=20261221.283"></script>
-<script src="./label-recipients.js?v=20261221.283"></script>
-<script src="./offer-core.js?v=20261221.283"></script>
-<script src="./allegro-offers.js?v=20261221.283"></script>
-<script src="./offer-workbench.js?v=20261221.283"></script>
-<script src="./albama-fakturownia.js?v=20261221.283"></script>
-<script src="./main-fakturownia.js?v=20261221.283"></script>
+<title>MSH — Mobile Sales Hub v20261221.284</title>
+<link rel="stylesheet" href="./mobile.css?v=20261221.284">
+<script src="./order-trash.js?v=20261221.284"></script>
+<script src="./shopify-production.js?v=20261221.284"></script>
+<script src="./carrier-tracking.js?v=20261221.284"></script>
+<script src="./monthly-documents.js?v=20261221.284"></script>
+<script src="./label-recipients.js?v=20261221.284"></script>
+<script src="./offer-core.js?v=20261221.284"></script>
+<script src="./allegro-offers.js?v=20261221.284"></script>
+<script src="./offer-workbench.js?v=20261221.284"></script>
+<script src="./albama-fakturownia.js?v=20261221.284"></script>
+<script src="./main-fakturownia.js?v=20261221.284"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="./gallery-messages.js?v=20261120-2"></script>
 <script>
-   window.__MOSK_VERSION='20261221.283';
+   window.__MOSK_VERSION='20261221.284';
   console.log('%cMSH v'+window.__MOSK_VERSION,'color:#7acf7a;font-weight:bold;font-size:14px');
 
   // Rejestracja Service Workera dla Web Push
@@ -8005,13 +8005,9 @@ function App() {
       color: '#df7a7a',
       cursor: 'pointer'
     }
-  }, "🔄 Sprawdź ponownie")), [["zamowienia", "📦 Zamówienia"], ["al_zam", "🛒 Allegro"], ["baza", "📋 Zlecenia"], ["zapytania", "📨 KAL"], ["stat", "📊 Stat"], ["monthly_documents", "🗂️ Dokumenty"], ["produkcja", "🏭 Produkcja"], ["kalk", "🧮 Kalkulator"], ["wycena", "🔢 Wycena"], ["wystaw", "🏪 Wystaw"], ["marza", "💰 Marża"], ["dpd_szybkie", "🚚 DPD"], ["shopify", "🛍️ ARLIS"], ["shopify_albama", "🛍️ ALBAMA"], ["shopify_oktomo", "🛍️ OKTOMO"], ["shopify_everis", "🛍️ EVERIS"], ["galerie", "📷 Galerie"], ["ai", "✦ AI"]].map(([id, l]) => /*#__PURE__*/React.createElement("button", {
-    key: id,
-    'data-mobile-primary':['zamowienia','baza','monthly_documents'].includes(id),
-    className: `tab ${tab === id ? "on" : ""}`,
-    onClick: () => {setTab(id);setMobileNavOpen(false);}
-  }, l)), React.createElement('button',{className:'tab msh-mobile-more','aria-expanded':mobileNavOpen,onClick:()=>setMobileNavOpen(v=>!v)},mobileNavOpen?'✕ Zwiń':'☰ Więcej'), /*#__PURE__*/React.createElement("button", {
-    className: `tab ${tab === "allegro" || tab === "ustawienia" || tab === "historia" ? "on" : ""}`,
+  }, "🔄 Sprawdź ponownie")), [["Zamówienia",[["zamowienia","Wspólna lista"],["al_zam","Allegro"],["baza","Zlecenia"],["zapytania","KAL"],["dpd_szybkie","DPD"],["shopify","ARLIS"],["shopify_albama","ALBAMA"],["shopify_oktomo","OKTOMO"],["shopify_everis","EVERIS"]]],["Produkty",[["wystaw","Wystaw"],["marza","Marża"],["galerie","Galerie"],["ai","AI"]]],["Wycena",[["wycena","Szybka wycena"],["kalk","Kalkulatory dla klientów"]]],["Produkcja",[["produkcja","Produkcja"]]],["Statystyki",[["stat","Statystyki"]]],["Dokumenty",[["monthly_documents","Dokumenty"]]]].map(([label,leaves]) => React.createElement("button",{key:label,"data-mobile-primary":true,className:`tab ${leaves.some(([id])=>tab===id)?"on":""}`,onClick:()=>{if(!leaves.some(([id])=>tab===id))setTab(leaves[0][0]);setMobileNavOpen(false)}},label)), /*#__PURE__*/React.createElement("button", {
+    'data-mobile-primary':true,
+    className: `tab ${["allegro","ustawienia","historia","importpdf","produkty","narzedzia","airules","fakturownia_cfg"].includes(tab) ? "on" : ""}`,
     onClick: () => {
       const pin = localStorage.getItem("admin_pin");
       if (!pin) {
@@ -8036,7 +8032,7 @@ function App() {
       fontSize: 10,
       fontWeight: 700
     }
-  }, "🔑⚠️", expiredTokens.length)) : '🔒 Admin')), (tab === "allegro" || tab === "ustawienia" || tab === "historia" || tab === "importpdf" || tab === "produkty" || tab === "narzedzia" || tab === "airules" || tab === "fakturownia_cfg") && /*#__PURE__*/React.createElement("div", {
+  }, "🔑⚠️", expiredTokens.length)) : '🔒 Admin')), [["Zamówienia",[["zamowienia","Wspólna lista"],["al_zam","Allegro"],["baza","Zlecenia"],["zapytania","KAL"],["dpd_szybkie","DPD"],["shopify","ARLIS"],["shopify_albama","ALBAMA"],["shopify_oktomo","OKTOMO"],["shopify_everis","EVERIS"]]],["Produkty",[["wystaw","Wystaw"],["marza","Marża"],["galerie","Galerie"],["ai","AI"]]],["Wycena",[["wycena","Szybka wycena"],["kalk","Kalkulatory dla klientów"]]],["Produkcja",[["produkcja","Produkcja"]]],["Statystyki",[["stat","Statystyki"]]],["Dokumenty",[["monthly_documents","Dokumenty"]]]].filter(([,leaves])=>leaves.length>1&&leaves.some(([id])=>tab===id)).map(([label,leaves])=>React.createElement("nav",{key:label,"aria-label":label,className:"msh-section-nav",style:{display:"flex",flexWrap:"wrap",gap:2,padding:"4px 12px",background:"#0b1720",borderBottom:"1px solid #284159"}},leaves.map(([id,label])=>React.createElement("button",{key:id,className:`tab ${tab===id?"on":""}`,"aria-current":tab===id?"page":undefined,style:{padding:"8px 12px",fontSize:13},onClick:()=>setTab(id)},label)))), (tab === "allegro" || tab === "ustawienia" || tab === "historia" || tab === "importpdf" || tab === "produkty" || tab === "narzedzia" || tab === "airules" || tab === "fakturownia_cfg") && /*#__PURE__*/React.createElement("div", {
     style: {
       background: "#080e08",
       borderBottom: "1px solid #1e2a1e",
