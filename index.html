@@ -3,23 +3,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>MSH — Mobile Sales Hub v20261221.284</title>
-<link rel="stylesheet" href="./mobile.css?v=20261221.284">
-<script src="./order-trash.js?v=20261221.284"></script>
-<script src="./shopify-production.js?v=20261221.284"></script>
-<script src="./carrier-tracking.js?v=20261221.284"></script>
-<script src="./monthly-documents.js?v=20261221.284"></script>
-<script src="./label-recipients.js?v=20261221.284"></script>
-<script src="./offer-core.js?v=20261221.284"></script>
-<script src="./allegro-offers.js?v=20261221.284"></script>
-<script src="./offer-workbench.js?v=20261221.284"></script>
-<script src="./albama-fakturownia.js?v=20261221.284"></script>
-<script src="./main-fakturownia.js?v=20261221.284"></script>
+<title>MSH — Mobile Sales Hub v20261221.285</title>
+<link rel="stylesheet" href="./mobile.css?v=20261221.285">
+<script src="./order-trash.js?v=20261221.285"></script>
+<script src="./shopify-production.js?v=20261221.285"></script>
+<script src="./carrier-tracking.js?v=20261221.285"></script>
+<script src="./monthly-documents.js?v=20261221.285"></script>
+<script src="./label-recipients.js?v=20261221.285"></script>
+<script src="./offer-core.js?v=20261221.285"></script>
+<script src="./allegro-offers.js?v=20261221.285"></script>
+<script src="./offer-workbench.js?v=20261221.285"></script>
+<script src="./albama-fakturownia.js?v=20261221.285"></script>
+<script src="./main-fakturownia.js?v=20261221.285"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="./gallery-messages.js?v=20261120-2"></script>
 <script>
-   window.__MOSK_VERSION='20261221.284';
+   window.__MOSK_VERSION='20261221.285';
   console.log('%cMSH v'+window.__MOSK_VERSION,'color:#7acf7a;font-weight:bold;font-size:14px');
 
   // Rejestracja Service Workera dla Web Push
@@ -2656,6 +2656,19 @@ function App() {
   const [dpdWaga, setDpdWaga] = React.useState('5');
   const [dpdCod, setDpdCod] = React.useState(false);
   const [dpdCodAmount, setDpdCodAmount] = React.useState('');
+  const [dpdReadiness,setDpdReadiness]=React.useState({busy:false,text:''});
+  async function checkDpdReadiness(mode){
+    setDpdReadiness({busy:true,text:'Sprawdzam połączenie '+(mode==='demo'?'DEMO':'Favour')+'…'});
+    try{
+      const k=getWorkerKey();
+      if(!k)throw Error('Brak klucza MSH.');
+      const r=await fetch(WORKER_URL+'/msh/dpd/readiness?mode='+encodeURIComponent(mode),{method:'GET',headers:{'x-api-key':k},cache:'no-store'});
+      const d=await r.json();
+      const label=mode==='demo'?'API DPD DEMO':'API DPD Favour';
+      if(r.ok&&d.ok&&d.shipmentCreated===false)setDpdReadiness({busy:false,text:label+': połączenie potwierdzone. Nie utworzono przesyłki.'});
+      else setDpdReadiness({busy:false,text:label+': '+(d.configured===false?'brak kompletnej konfiguracji':d.httpStatus?'DPD HTTP '+d.httpStatus:'nie potwierdzono połączenia (HTTP '+r.status+')')+'. Nie utworzono przesyłki.'});
+    }catch{setDpdReadiness({busy:false,text:'Nie udało się potwierdzić połączenia. Nie utworzono przesyłki.'});}
+  }
   const [dpdSzybkie, setDpdSzybkie] = React.useState({
     wklejony: '', imie: '', telefon: '', email: '', ulica: '', kod: '', miasto: '',
     referencja: '', waga: '5', sizeX: '10', sizeY: '10', sizeZ: '150',
@@ -19578,6 +19591,11 @@ function App() {
     return /*#__PURE__*/React.createElement("div", { style: { padding: '16px', maxWidth: 560 } },
       /*#__PURE__*/React.createElement("div", { style: { color: '#cfdfcf', fontWeight: 700, fontSize: 15, marginBottom: 4 } }, "🚚 Szybka wysyłka DPD"),
       /*#__PURE__*/React.createElement("div", { style: { fontSize: 12, color: '#7a9a7a', marginBottom: 12 } }, "Do wysyłek spoza zleceń/Allegro (np. inny sklep) — wklej dane odbiorcy albo wpisz ręcznie, otwórz DPD Online (dane wypełnią się same, wymaga zainstalowanego userscriptu)."),
+      React.createElement("section",{"aria-label":"Diagnostyka DPD",style:{background:"#0e1b2a",border:"1px solid #284159",borderRadius:8,padding:12,marginBottom:14}},
+        React.createElement("strong",null,"DPD Favour — połączenie API"),
+        React.createElement("p",{style:{fontSize:12,color:"#a3bccd",margin:"5px 0 10px"}},"Test odczytu kodu pocztowego. Nie tworzy etykiety, przesyłki ani kosztu. Apaczka pozostaje wyłącznie dla ALBAMA."),
+        React.createElement("div",{style:{display:"flex",gap:8,flexWrap:"wrap"}},...[[ "production","Sprawdź połączenie Favour"],["demo","Sprawdź DEMO"]].map(([mode,label])=>React.createElement("button",{key:mode,type:"button",className:"btn",disabled:dpdReadiness.busy,onClick:()=>checkDpdReadiness(mode)},label))),
+        React.createElement("p",{role:"status",style:{fontSize:13,color:"#d5ecda",margin:"8px 0 0"}},dpdReadiness.text)),
       /*#__PURE__*/React.createElement("textarea", {
         value: dpdSzybkie.wklejony,
         onChange: e => setDpdSzybkie({ ...dpdSzybkie, wklejony: e.target.value }),
