@@ -783,7 +783,7 @@
       if(k==='shower')return count+' '+showerCode(r.title);
       if(k==='mat'&&/piankow/.test(fold(r.title))){
         const n=fold(r.title),pack=n.match(/\b(\d+)\s*szt\w*\b/),units=pack?Number(pack[1]):1;
-        const color=matColor(n)||(String(r.offerId??r.offer?.id??'')==='17846138761'||/dopasuj pod wymiar 125\s*x\s*45\s*-\s*2 sztuki/.test(n)?'szar':'');
+        const color=matColor(n);
         if(count!=='?'&&color&&Number.isInteger(units)&&units>0)return (count*units)+' MP. '+color;
       }
       if(k==='pvc'){
