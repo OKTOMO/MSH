@@ -3,20 +3,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>MSH — Mobile Sales Hub v20261208.277</title>
-<link rel="stylesheet" href="./mobile.css?v=20261208.277">
-<script src="./order-trash.js?v=20261208.277"></script>
-<script src="./shopify-production.js?v=20261208.277"></script>
-<script src="./carrier-tracking.js?v=20261208.277"></script>
-<script src="./monthly-documents.js?v=20261208.277"></script>
-<script src="./label-recipients.js?v=20261208.277"></script>
-<script src="./albama-fakturownia.js?v=20261208.277"></script>
-<script src="./main-fakturownia.js?v=20261208.277"></script>
+<title>MSH — Mobile Sales Hub v20261221.278</title>
+<link rel="stylesheet" href="./mobile.css?v=20261221.278">
+<script src="./order-trash.js?v=20261221.278"></script>
+<script src="./shopify-production.js?v=20261221.278"></script>
+<script src="./carrier-tracking.js?v=20261221.278"></script>
+<script src="./monthly-documents.js?v=20261221.278"></script>
+<script src="./label-recipients.js?v=20261221.278"></script>
+<script src="./offer-core.js?v=20261221.278"></script>
+<script src="./allegro-offers.js?v=20261221.278"></script>
+<script src="./albama-fakturownia.js?v=20261221.278"></script>
+<script src="./main-fakturownia.js?v=20261221.278"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="./gallery-messages.js?v=20261120-2"></script>
 <script>
-   window.__MOSK_VERSION='20261208.277';
+   window.__MOSK_VERSION='20261221.278';
   console.log('%cMSH v'+window.__MOSK_VERSION,'color:#7acf7a;font-weight:bold;font-size:14px');
 
   // Rejestracja Service Workera dla Web Push
@@ -20657,6 +20659,7 @@ function App() {
       padding: '20px 0'
     }
   }, "🔜 Wystawianie nowych produktów na Allegro — wkrótce"),
+  React.createElement("div",{id:"msh-offers-panel"},window.MSHOffers&&React.createElement(window.MSHOffers.Panel,{keyProvider:getWorkerKey})),
   /*#__PURE__*/React.createElement("div", {style:{marginTop:16,borderTop:'1px solid #1a3a1a',paddingTop:16}},
     /*#__PURE__*/React.createElement("div", {style:{fontWeight:700,fontSize:14,color:'#7acfdf',marginBottom:12}}, "✏️ Edycja opisów ofert Allegro"),
     /*#__PURE__*/React.createElement("div", {style:{display:'flex',gap:8,marginBottom:12,flexWrap:'wrap'}},
