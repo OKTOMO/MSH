@@ -3,23 +3,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>MSH — Mobile Sales Hub v20261221.281</title>
-<link rel="stylesheet" href="./mobile.css?v=20261221.281">
-<script src="./order-trash.js?v=20261221.281"></script>
-<script src="./shopify-production.js?v=20261221.281"></script>
-<script src="./carrier-tracking.js?v=20261221.281"></script>
-<script src="./monthly-documents.js?v=20261221.281"></script>
-<script src="./label-recipients.js?v=20261221.281"></script>
-<script src="./offer-core.js?v=20261221.281"></script>
-<script src="./allegro-offers.js?v=20261221.281"></script>
-<script src="./offer-workbench.js?v=20261221.281"></script>
-<script src="./albama-fakturownia.js?v=20261221.281"></script>
-<script src="./main-fakturownia.js?v=20261221.281"></script>
+<title>MSH — Mobile Sales Hub v20261221.282</title>
+<link rel="stylesheet" href="./mobile.css?v=20261221.282">
+<script src="./order-trash.js?v=20261221.282"></script>
+<script src="./shopify-production.js?v=20261221.282"></script>
+<script src="./carrier-tracking.js?v=20261221.282"></script>
+<script src="./monthly-documents.js?v=20261221.282"></script>
+<script src="./label-recipients.js?v=20261221.282"></script>
+<script src="./offer-core.js?v=20261221.282"></script>
+<script src="./allegro-offers.js?v=20261221.282"></script>
+<script src="./offer-workbench.js?v=20261221.282"></script>
+<script src="./albama-fakturownia.js?v=20261221.282"></script>
+<script src="./main-fakturownia.js?v=20261221.282"></script>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="./gallery-messages.js?v=20261120-2"></script>
 <script>
-   window.__MOSK_VERSION='20261221.281';
+   window.__MOSK_VERSION='20261221.282';
   console.log('%cMSH v'+window.__MOSK_VERSION,'color:#7acf7a;font-weight:bold;font-size:14px');
 
   // Rejestracja Service Workera dla Web Push
@@ -2204,6 +2204,7 @@ function App() {
   const [statMonth, setStatMonth] = useState(() => new Date().getMonth() + 1);
   const [statYear, setStatYear] = useState(() => new Date().getFullYear());
   const [nbpRateTable, setNbpRateTable] = useState(null);
+  useEffect(() => { fetchNbpRates(); }, []);
   const [nbpRates, setNbpRates] = useState({
     CZK: 0.168,
     EUR: 4.25,
@@ -17493,7 +17494,7 @@ function App() {
         gridTemplateColumns: '1fr 1fr',
         gap: 14
       }
-    }, React.createElement(window.MosquitoShopify.MatSalesPanel,{groups:matyStats,nbpRateTable,year:statYear,month:statMonth,apiUrl:AUTORESPONDER_URL,apiKey:getWorkerKey(),onManualChange:setManualStatRecords,loading:shopifyStatStatus.loading,error:shopifyStatStatus.error,onRefresh:()=>setShopifyStatRefresh(n=>n+1),smallExtra:statMatyMalaExtra,largeExtra:statMatyDuzaExtra}), /*#__PURE__*/React.createElement("div", {
+    }, React.createElement(window.MosquitoShopify.MatSalesPanel,{groups:matyStats,nbpRateTable,year:statYear,month:statMonth,apiUrl:AUTORESPONDER_URL,apiKey:getWorkerKey(),onManualChange:setManualStatRecords,loading:shopifyStatStatus.loading,error:shopifyStatStatus.error,onRefresh:()=>{fetchNbpRates();setShopifyStatRefresh(n=>n+1);},smallExtra:statMatyMalaExtra,largeExtra:statMatyDuzaExtra}), /*#__PURE__*/React.createElement("div", {
       style: {
         background: '#0a0a1a',
         border: '1px solid #2a2a5a',
