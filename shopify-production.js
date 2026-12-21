@@ -82,7 +82,12 @@
       const dims=n.replace(/[×*]/g,'x').replace(/\s/g,'');
       const hasSmall=/(?:125x102|102x125|125x100|100x125)/.test(dims)||/\bmal(?:a|e|ych)\b/.test(n);
       const hasLarge=/(?:205x125|125x205)/.test(dims)||/\bduz(?:a|e|ych)\b/.test(n);
-      if(hasSmall&&hasLarge)return null;
+      if(hasSmall&&hasLarge){
+        const dimS='(?:125\\s*[x×*]\\s*(?:102|100)|(?:102|100)\\s*[x×*]\\s*125)',dimL='(?:205\\s*[x×*]\\s*125|125\\s*[x×*]\\s*205)';
+        const pair=new RegExp('(?:'+dimS+'\\s*(?:cm\\s*)?\\+\\s*'+dimL+'|'+dimL+'\\s*(?:cm\\s*)?\\+\\s*'+dimS+')');
+        if(/\bzestaw\b/.test(n)&&pair.test(n)&&! /\d+\s*(?:szt\b|x\s*$|maty\b)/.test(countText))return {small:1,large:1};
+        return null;
+      }
       const bundle=countText.match(/\b(\d+)\s*(?:szt\.?|mat(?:y|a)?\b)|\b(\d+)\s*x(?!\d)/),units=bundle?Number(bundle[1]||bundle[2]):1;
       return hasSmall?{small:units,large:0}:hasLarge?{small:0,large:units}:null;
     };
@@ -140,8 +145,22 @@
     }
     return groups;
   }
+  function convertMatRevenue(totals,table){
+    let cents=0;const foreign=[],missing=[];
+    for(const [currency,amount] of Object.entries(totals||{})){
+      if(currency==='PLN'){cents+=amount;continue;}
+      foreign.push([currency,amount]);const rate=Number(table?.rates?.[currency]);
+      if(Number.isFinite(rate)&&rate>0)cents+=Math.round(amount*rate);else missing.push(currency);
+    }
+    return {cents,foreign,missing};
+  }
+  function formatMatRevenue(totals,table){
+    if(!Object.keys(totals||{}).length)return '—';
+    const a=convertMatRevenue(totals,table),fmt=(c,cur)=>(c/100).toLocaleString('pl-PL',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+cur;
+    return fmt(a.cents,'PLN')+(a.foreign.length?' ('+a.foreign.map(([cur,c])=>fmt(c,cur)).join(' + ')+')':'')+(a.missing.length?' — suma częściowa, brak kursu '+a.missing.join(', '):'');
+  }
   function MatSalesPanel(props){
-    const h=root.React.createElement,g=props.groups,amounts=totals=>Object.entries(totals).map(([currency,cents])=>(cents/100).toLocaleString('pl-PL',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+currency).join(' + ')||'—';
+    const h=root.React.createElement,g=props.groups,amounts=totals=>formatMatRevenue(totals,props.nbpRateTable);
     const cardStyle={background:'#0a1a12',border:'1px solid #28583e',borderRadius:8,padding:'14px 16px',marginBottom:12};
     function card(label,rows,extras=false){
       const small=rows.reduce((n,r)=>n+r.small,0),large=rows.reduce((n,r)=>n+r.large,0),unknown=rows.reduce((n,r)=>n+r.unknown,0),missing=rows.reduce((n,r)=>n+r.unpricedLines,0),revenue={};
@@ -150,6 +169,7 @@
         h('div',null,'Małe: ',h('strong',null,small),' szt. · Duże: ',h('strong',null,large),' szt.'),
         h('div',{style:{marginTop:9,fontSize:17,color:'#d3f3db'}},'Wartość mat: ',h('strong',null,amounts(revenue))),
         h('div',{style:{fontSize:11,color:'#7fa58d',marginTop:5}},'Faktyczna wartość pozycji po rabatach, bez dostawy. ',rows.reduce((n,r)=>n+r.orders,0),' zamówień.'),
+        Object.keys(revenue).some(c=>c!=='PLN')&&h('div',{style:{fontSize:11,color:'#7fa58d',marginTop:5}},props.nbpRateTable?.date?'Przeliczenie wg tabeli A NBP z '+props.nbpRateTable.date+' (kurs średni, nie księgowy kurs dzienny).':'Brak aktualnej tabeli kursów NBP; kwoty walutowe pozostają w nawiasie.'),
         missing>0&&h('p',{style:{color:'#ffd189',fontSize:12}},'Brak ceny dla '+missing+' pozycji. Powyższa wartość jest niepełna — uzupełnij ręczny wpis lub odśwież dane źródłowe.'),
         unknown>0&&h('details',null,h('summary',{style:{color:'#ffd189'}},'Do sprawdzenia rozmiar/zestaw: '+unknown+' kupionych pozycji'),...rows.flatMap(r=>r.unknownDetails).map((d,i)=>h('div',{key:i,style:{fontSize:12,marginTop:6}},d.number+' · '+d.quantity+' × '+d.title))),
         rows.length>1&&h('div',{style:{fontSize:12,color:'#8cb69c',marginTop:12}},'Favour / OKTOMO: '+g.favour.small+' małe, '+g.favour.large+' duże · '+amounts(g.favour.revenue),h('br'),'ARLIS: '+g.arlis.small+' małe, '+g.arlis.large+' duże · '+amounts(g.arlis.revenue)),
@@ -178,7 +198,7 @@
     const parcels=[];for(let left=quantities;left>0;left-=6)parcels.push({waga:Math.min(left,6)*2,sizeX:length,sizeY:15,sizeZ:10});
     return {parcels,note:'Propozycja do sprawdzenia: do 6 moskitier w kartonie, 2 kg/szt., przekrój 10×15 cm. Długość zakłada +4 cm do wymiaru światła; sprawdź długość spakowanych profili.'};
   }
-  Object.assign(root.MosquitoShopify,{matUnits,matStatistics,parcelPlan,moneyCents,lineRevenue,MatSalesPanel});
+  Object.assign(root.MosquitoShopify,{matUnits,matStatistics,parcelPlan,moneyCents,lineRevenue,convertMatRevenue,formatMatRevenue,MatSalesPanel});
 
 })(typeof window==='object'?window:globalThis);
 
@@ -756,11 +776,16 @@
       const k=kind(r.title),count=Number.isSafeInteger(r.quantity)&&r.quantity>0?r.quantity:'?';
       if(k==='pc'){
         const units=root.MosquitoShopify.matUnits(r);
-        if(units.unknown){const n=fold(r.title);if(count!=='?'&&/zestaw/.test(n)&&/125\s*[x×]\s*102\s*\+\s*205\s*[x×]\s*125/.test(n)&&/duza/.test(n)&&/mala/.test(n))return count+' ss '+count+' BS';return count+' × '+r.title;}
+        if(units.unknown)return count+' × '+r.title;
         return [units.small?units.small+' ss':'',units.large?units.large+' BS':''].filter(Boolean).join(' ');
       }
       if(k==='mosquito')return count+' × '+r.title;
       if(k==='shower')return count+' '+showerCode(r.title);
+      if(k==='mat'&&/piankow/.test(fold(r.title))){
+        const n=fold(r.title),pack=n.match(/\b(\d+)\s*szt\w*\b/),units=pack?Number(pack[1]):1;
+        const color=matColor(n)||(String(r.offerId??r.offer?.id??'')==='17846138761'||/dopasuj pod wymiar 125\s*x\s*45\s*-\s*2 sztuki/.test(n)?'szar':'');
+        if(count!=='?'&&color&&Number.isInteger(units)&&units>0)return (count*units)+' MP. '+color;
+      }
       if(k==='pvc'){
         const code=softGlassCode(r);
         return (count===1?'':count+'x ')+(code||'Miękkie szkło — '+r.title);
@@ -812,12 +837,20 @@
     const ddz=rows.length>0&&rows.every(r=>/dopasuj|dotnij|\bddz\b/.test(fold(r.title)));
     return {purchased,manufactured,matches:!ddz||purchased===null||purchased===manufactured,ddz};
   }
+  function matColor(n){
+    const colors=[[/szar/,'szar'],[/krem|ecru/,'krem'],[/bial|biel/,'biel'],[/czarn/,'czar'],[/niebies/,'nieb'],[/bezow/,'bez'],[/zielon/,'ziel'],[/rozow/,'roz'],[/grafit/,'graf'],[/granat/,'gran'],[/turkus/,'turk'],[/braz/,'braz']];
+    return colors.find(([pattern])=>pattern.test(n))?.[1]||'';
+  }
   function showerCode(text){
-    const n=fold(text),type=/masaz|\bmas\b/.test(n)?'MAS':/duz\w*\s+(?:dziur|otwor)|\bdd\b/.test(n)?'DD':/(?:drobn|mal)\w*\s+(?:dziur|otwor)|\bm\b/.test(n.replace(/\d+\s*m\b/g,''))?'M':'';
-    const colors=[[/szar/,'szar'],[/bial|biel/,'biel'],[/czarn/,'czar'],[/niebies/,'nieb'],[/bezow/,'bez'],[/zielon/,'ziel'],[/rozow/,'roz'],[/grafit/,'graf'],[/granat/,'gran'],[/turkus/,'turk'],[/braz/,'braz']];
-    const color=colors.find(([pattern])=>pattern.test(n))?.[1];
-    const size=text.match(/\d+(?:[.,]\d+)?\s*[x×]\s*\d+(?:[.,]\d+)?\s*(?:cm)?/i)?.[0];
-    return type&&color?type+'. '+color+(size?' '+size:''):'Mata łazienkowa — '+text;
+    const n=fold(text),type=/masaz|masuj|\bmas\b/.test(n)?'MAS':/duz\w*\s+(?:dziur|otwor)|\bdd\b|\b36\s*[x×]\s*69\b/.test(n)?'DD':/(?:drobn|mal)\w*\s+(?:dziur|otwor)|\bm\b/.test(n.replace(/\d+\s*m\b/g,''))?'M':'';
+    const color=matColor(n);
+    return type&&color?type+'. '+color:'Mata łazienkowa - '+text;
+  }
+  function specialCode(text){
+    const n=fold(text);
+    if(/\bpomad\w*/.test(n)&&/\b(?:silver|silv)\b|srebrn/.test(n)&&!/brod|zestaw/.test(n))return 'p wł mocna';
+    if(/ramk\w*.*\bowz\b/.test(n)&&/\ba4\b/.test(n))return 'OWZ A4';
+    return '';
   }
   function ddzPositions(order,parse){
     if(!order.pozycje?.length)return [];
@@ -826,5 +859,5 @@
     const parsed=rows.map(r=>{const p=parse(r.title);return p?{...p,ilosc:r.quantity}:null;});
     return parsed.every(Boolean)?parsed:[];
   }
-  root.MSHOrderProducts={title,lines,kind,showerCode,softGlassCode,matDescription,parcel,quantityCheck,ddzPositions,frameQuantity:order=>{const q=quantityCheck(order);return q.ddz?q.purchased||1:1;},display:order=>lines(order).map(r=>r.quantity+' × '+r.title).join('\n')};
+  root.MSHOrderProducts={title,lines,kind,showerCode,specialCode,softGlassCode,matDescription,parcel,quantityCheck,ddzPositions,frameQuantity:order=>{const q=quantityCheck(order);return q.ddz?q.purchased||1:1;},display:order=>lines(order).map(r=>r.quantity+' × '+r.title).join('\n')};
 })(typeof window!=='undefined'?window:globalThis);
